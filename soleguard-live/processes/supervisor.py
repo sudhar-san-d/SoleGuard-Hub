@@ -54,7 +54,12 @@ def write_health(path: str, procs: list, stress_on: bool, last_recovery: dict) -
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
-    os.replace(tmp, path)
+    for _ in range(5):
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:
+            time.sleep(0.005)
 
 
 def run_supervisor(headless: bool = False, scenario: str = "calm", duration_s: float = 0.0) -> dict:

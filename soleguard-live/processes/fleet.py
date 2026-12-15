@@ -60,7 +60,12 @@ def main() -> None:
         tmp = stats_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(stats, f)
-        os.replace(tmp, stats_path)
+        for _ in range(5):
+            try:
+                os.replace(tmp, stats_path)
+                break
+            except PermissionError:
+                time.sleep(0.005)
 
     def send_frame(f: Frame) -> None:
         with lock:
