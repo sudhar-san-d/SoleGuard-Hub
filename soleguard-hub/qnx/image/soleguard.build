@@ -1,0 +1,23 @@
+# soleguard.build - QNX IFS / mkqnximage buildfile snippet for SoleGuard Hub
+
+[+script] startup-script = {
+    display_msg "Starting SoleGuard Hub..."
+
+    # Start Adaptive Partitioning Scheduler (APS) critical partition (70% CPU)
+    # aps create -b 70 critical
+
+    # Start serial / network drivers as needed by target BSP
+    # devc-ser8250 ...
+
+    # Start SoleGuard supervisor (spawns sgradio, alertd, ward-ui)
+    /usr/bin/supervisor -c /etc/soleguard.conf &
+}
+
+# Binaries
+/usr/bin/sgradio = sgradio
+/usr/bin/alertd = alertd
+/usr/bin/supervisor = supervisor
+/usr/bin/ward-ui = ward-ui
+
+# Configuration
+/etc/soleguard.conf = ../../config/soleguard.conf
