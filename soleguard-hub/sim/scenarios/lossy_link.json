@@ -1,0 +1,12 @@
+{
+  "name": "lossy_link",
+  "description": "Dropped and CRC-corrupted frames over an unreliable link",
+  "device_count": 4,
+  "duration_s": 5.0,
+  "interval_ms": 200,
+  "alert_prob": 0.15,
+  "drop_prob": 0.2,
+  "corrupt_prob": 0.1,
+  "silent_devices": [],
+  "burst_size": 1
+}
