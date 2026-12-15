@@ -77,7 +77,12 @@ def write_status(
     }
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f)
-    os.replace(tmp, path)
+    for _ in range(5):
+        try:
+            os.replace(tmp, path)
+            break
+        except PermissionError:
+            time.sleep(0.005)
 
 
 def log_event(log_path: str, kind: str, device_id: int, detail: str) -> None:
