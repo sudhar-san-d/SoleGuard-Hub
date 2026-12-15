@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SoleGuard Hub — Live Simulation</title>
+<style>
+:root {
+  --bg: #0E1621; --surface: #152233; --surface-2: #1B2C42;
+  --text: #E6EDF5; --muted: #8FA3BA; --border: rgba(255,255,255,0.08);
+  --ok: #3DD68C; --info: #4DA3FF; --warn: #F5B53D;
+  --danger: #FF5C5C; --pulse: #FF2E4D; --offline: #5B6B7D;
+}
+body.light {
+  --bg: #F2F5F9; --surface: #FFFFFF; --surface-2: #E8EEF5;
+  --text: #142030; --muted: #52657A; --border: rgba(0,0,0,0.1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+button, select {
+  font: inherit; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+}
+button:focus-visible, select:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.brand { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+.pill {
+  padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 11px;
+  background: rgba(61,214,140,0.15); color: var(--ok); border: 1px solid var(--ok);
+}
+.pill.degraded { background: rgba(255,92,92,0.15); color: var(--danger); border-color: var(--danger); }
+.honesty {
+  background: #1A2433; color: #F5B53D; text-align: center; padding: 5px 12px;
+  font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--border);
+}
+body.light .honesty { background: #FFF4DC; color: #7A4F00; }
+.caption-bar {
+  display: none; background: var(--info); color: #08121E; padding: 10px 16px;
+  font-size: 16px; font-weight: 700; text-align: center;
+}
+body.screenshot .caption-bar { display: block; }
+body.screenshot .dock { display: none; }
+body.screenshot .kpi-val { font-size: 34px; }
+.wrap { padding: 12px 16px; max-width: 1920px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+}
+.kpi-lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+.kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+.main-grid { display: grid; grid-template-columns: 60% 1fr; gap: 12px; }
+.ward-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bed {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px; cursor: pointer; min-height: 82px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.bed.alerting { border-color: var(--pulse); animation: pulse 1s infinite; }
+.bed.silent { border-color: var(--offline); opacity: 0.78; }
+.bed.acked { border-color: var(--info); }
+.bed.warn { border-color: var(--warn); }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,46,77,0.45); } 50% { box-shadow: 0 0 0 4px rgba(255,46,77,0.15); } }
+@media (prefers-reduced-motion: reduce) { .bed.alerting { animation: none; } }
+.bed-top { display: flex; justify-content: space-between; font-weight: 600; font-size: 12px; }
+.bed-sub { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+.batt-bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; margin-top: 4px; }
+.batt-fill { height: 100%; background: var(--ok); }
+.right-col { display: flex; flex-direction: column; gap: 12px; }
+.scroll-box { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.q-item {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--surface-2); padding: 8px; border-radius: 8px; border-left: 3px solid var(--danger);
+}
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+.bottom-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; }
+.dock {
+  position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 8px 12px; display: flex; gap: 8px; align-items: center; z-index: 50;
+}
+.drawer {
+  position: fixed; top: 0; right: -360px; width: 350px; height: 100vh;
+  background: var(--surface); border-left: 1px solid var(--border); padding: 16px;
+  transition: right 0.2s; z-index: 60; overflow-y: auto;
+}
+.drawer.open { right: 0; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">
+    <span>SoleGuard Hub</span>
+    <span id="hubPill" class="pill">NORMAL</span>
+    <select id="scenarioSel" aria-label="Scenario">
+      <option value="calm">1. Calm</option>
+      <option value="single_alert">2. Single Alert</option>
+      <option value="storm">3. Storm (12 alerts)</option>
+      <option value="silent_device">4. Silent Device</option>
+      <option value="low_battery_fault">5. Low Battery + Fault</option>
+      <option value="lossy_link">6. Lossy Link</option>
+      <option value="radio_outage">7. Radio Outage</option>
+      <option value="chaos_demo">8. Chaos Demo</option>
+    </select>
+    <button id="demoBtn">Run guided demo</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="clock" class="mono">--:--:--</span>
+    <button id="shotBtn" title="Shortcut: S">Screenshot mode</button>
+    <button id="themeBtn" title="Shortcut: T">Theme</button>
+  </div>
+</div>
+<div class="honesty">SIMULATION — virtual wearables, hub logic running as host processes. Not running on QNX. Prototype, not certified.</div>
+<div id="captionBar" class="caption-bar">Ready</div>
+
+<div class="wrap">
+  <div class="kpis">
+    <div class="card"><div class="kpi-lbl">Active Alerts</div><div id="kActive" class="kpi-val" style="color:var(--danger)">0</div></div>
+    <div class="card"><div class="kpi-lbl">Unacknowledged</div><div id="kUnack" class="kpi-val" style="color:var(--warn)">0</div></div>
+    <div class="card"><div class="kpi-lbl">Silent Wearables</div><div id="kSilent" class="kpi-val" style="color:var(--muted)">0</div></div>
+    <div class="card"><div class="kpi-lbl">Low Battery</div><div id="kLow" class="kpi-val" style="color:var(--warn)">0</div></div>
+    <div class="card" title="Verified from journal vs sent count"><div class="kpi-lbl">Handled / Lost</div><div id="kHandled" class="kpi-val" style="color:var(--ok)">0 / 0</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <strong>Ward Grid (24 Beds)</strong>
+        <span class="mono" style="color:var(--muted)">Click bed for drawer</span>
+      </div>
+      <div id="wardGrid" class="ward-grid"></div>
+    </div>
+    <div class="right-col">
+      <div class="card">
+        <strong>Alert Queue</strong>
+        <div id="alertQueue" class="scroll-box"></div>
+      </div>
+      <div class="card">
+        <strong>Live Event Timeline</strong>
+        <div id="timeline" class="scroll-box mono"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="card">
+      <strong>Hub Internals (Critical Path Dashed)</strong>
+      <svg id="procSvg" viewBox="0 0 460 130" width="100%" height="130" style="margin-top:6px;"></svg>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;">
+        <strong>Response Time (host simulation)</strong>
+        <span id="latStats" class="mono" style="color:var(--muted)">p50:-- p99:-- max:--</span>
+      </div>
+      <svg id="latSvg" viewBox="0 0 360 110" width="100%" height="110" style="margin-top:6px;"></svg>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>Journal (last 12)</strong>
+        <button id="verifyBtn">Verify no lost alerts</button>
+      </div>
+      <div id="verifyRes" class="mono" style="margin-top:4px;color:var(--ok);"></div>
+      <div id="jrnList" class="scroll-box mono" style="max-height:95px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="dock">
+  <button onclick="killProc('sgradio')">Kill sgradio</button>
+  <button onclick="killProc('alertd')">Kill alertd</button>
+  <button onclick="killProc('uilog')">Kill uilog</button>
+  <button id="stressBtn" onclick="toggleStress()">CPU Stress: OFF</button>
+  <button onclick="post('/api/trigger',{device_id:7})">Trigger Bed 7</button>
+  <button onclick="killProc('reset')">Reset</button>
+</div>
+
+<div id="drawer" class="drawer">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <strong id="dTitle">Bed</strong>
+    <button onclick="closeDrawer()">Close</button>
+  </div>
+  <div id="dBody"></div>
+</div>
+
+<script>
+const NAMES = ["A. Kumar","M. Patel","R. Nair","S. Iyer","K. Rao","P. Sharma","L. Devi","V. Verma","N. Gupta","T. Menon","B. Das","C. Roy","D. Singh","E. Khan","F. Ali","G. Joshi","H. Kulkarni","J. Bose","O. Pillai","Q. Mehta","U. Bhat","W. Reddy","Y. Jain","Z. Kapoor"];
+let lastState = null, selectedBed = null, stressOn = false;
+
+async function post(url, body) {
+  await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+}
+function killProc(t) { post("/api/kill", {target: t}); }
+function toggleStress() { stressOn = !stressOn; killProc(stressOn ? "stress_on" : "stress_off"); }
+function closeDrawer() { selectedBed = null; document.getElementById("drawer").classList.remove("open"); }
+
+document.getElementById("scenarioSel").onchange = e => post("/api/scenario", {name: e.target.value});
+document.getElementById("shotBtn").onclick = () => document.body.classList.toggle("screenshot");
+document.getElementById("themeBtn").onclick = () => document.body.classList.toggle("light");
+document.getElementById("verifyBtn").onclick = async () => {
+  const r = await (await fetch("/api/verify")).json();
+  const el = document.getElementById("verifyRes");
+  el.textContent = `${r.pass ? "PASS" : "FAIL"} — sent=${r.sent}, journaled=${r.journaled}, lost=${r.lost}`;
+  el.style.color = r.pass ? "var(--ok)" : "var(--danger)";
+};
+
+document.addEventListener("keydown", e => {
+  if (e.key === "s" || e.key === "S") document.body.classList.toggle("screenshot");
+  if (e.key === "t" || e.key === "T") document.body.classList.toggle("light");
+});
+
+function render(st) {
+  lastState = st;
+  const s = st.status || {};
+  const devs = s.devices || {};
+  document.getElementById("clock").textContent = s.wall_time || "--:--:--";
+  const pill = document.getElementById("hubPill");
+  pill.textContent = s.hub_state || "DEGRADED";
+  pill.className = "pill" + (s.hub_state === "DEGRADED" ? " degraded" : "");
+
+  let active=0, unack=0, silent=0, low=0;
+  const grid = document.getElementById("wardGrid");
+  grid.innerHTML = "";
+  const qItems = [];
+
+  for (let i=1; i<=24; i++) {
+    const d = devs[String(i)] || {device_id:i, link_state:"OK", alert_state:"IDLE", esc_level:0, battery:100, lowbatt:false, fault:false, unacked:false, last_rx_age_s:0, alert_age_s:0};
+    if (d.alert_state === "ALERTING") { active++; qItems.push(d); }
+    if (d.unacked) unack++;
+    if (d.link_state === "SILENT") silent++;
+    if (d.lowbatt) low++;
+
+    let cls = "bed", icon = "●", lbl = "Normal";
+    if (d.alert_state === "ALERTING") { cls += " alerting"; icon = "▲"; lbl = `HIGH RISK L${d.esc_level}`; }
+    else if (d.link_state === "SILENT") { cls += " silent"; icon = "◌"; lbl = "Silent"; }
+    else if (d.alert_state === "ACKED") { cls += " acked"; icon = "✓"; lbl = "Acked"; }
+    else if (d.fault || d.lowbatt) { cls += " warn"; icon = "⚠"; lbl = d.fault ? "Fault" : "Low Batt"; }
+
+    const el = document.createElement("div");
+    el.className = cls;
+    el.innerHTML = `
+      <div class="bed-top"><span>Bed ${String(i).padStart(2,"0")} · ${NAMES[i-1]}</span><span>${icon}</span></div>
+      <div class="bed-sub"><span>${lbl}</span><span>${d.battery}% · ${d.last_rx_age_s}s</span></div>
+      <div class="batt-bar"><div class="batt-fill" style="width:${d.battery}%;background:${d.battery<=20?'var(--warn)':'var(--ok)'}"></div></div>
+    `;
+    el.onclick = () => { selectedBed = i; openDrawer(d); };
+    grid.appendChild(el);
+  }
+
+  document.getElementById("kActive").textContent = active;
+  document.getElementById("kUnack").textContent = unack;
+  document.getElementById("kSilent").textContent = silent;
+  document.getElementById("kLow").textContent = low;
+  const sent = (st.fleet && st.fleet.sent_alerts) || 0;
+  const jrn = st.journal_alerts || 0;
+  document.getElementById("kHandled").textContent = `${jrn} / ${Math.max(0, sent - jrn)}`;
+
+  qItems.sort((a,b) => b.esc_level - a.esc_level || b.alert_age_s - a.alert_age_s);
+  document.getElementById("alertQueue").innerHTML = qItems.length ? qItems.map(d => `
+    <div class="q-item">
+      <div><strong>Bed ${String(d.device_id).padStart(2,"0")}</strong> · L${d.esc_level} (${d.alert_age_s}s)</div>
+      <button onclick="post('/api/ack',{device_id:${d.device_id}})">Acknowledge</button>
+    </div>
+  `).join("") : `<div style="color:var(--muted)">No active alerts</div>`;
+
+  document.getElementById("timeline").innerHTML = (st.events || []).map(e =>
+    `<div>[${e.ts}] <strong>${e.kind}</strong> bed=${e.device_id} ${e.detail}</div>`
+  ).join("");
+
+  document.getElementById("jrnList").innerHTML = (st.journal_tail || []).map(r =>
+    `<div>${r.type} bed=${r.device_id} seq=${r.seq} esc=${r.esc}</div>`
+  ).join("");
+
+  stressOn = !!(st.health && st.health.stress_on);
+  document.getElementById("stressBtn").textContent = `CPU Stress: ${stressOn ? "ON" : "OFF"}`;
+  renderProcSvg((st.health && st.health.processes) || {});
+  renderLatSvg(s.latencies_ms || []);
+}
+
+function openDrawer(d) {
+  document.getElementById("drawer").classList.add("open");
+  document.getElementById("dTitle").textContent = `Bed ${String(d.device_id).padStart(2,"0")} · ${NAMES[d.device_id-1]}`;
+  document.getElementById("dBody").innerHTML = `
+    <p>State: <strong>${d.alert_state}</strong> | Link: <strong>${d.link_state}</strong></p>
+    <p>Battery: ${d.battery}% | Escalation: L${d.esc_level}</p>
+    <button style="margin:10px 0;width:100%" onclick="post('/api/ack',{device_id:${d.device_id}})">Acknowledge Bed ${d.device_id}</button>
+  `;
+}
+
+function renderProcSvg(procs) {
+  const nodes = [
+    {id:"sgradio", x:20, y:20, crit:true},
+    {id:"alertd", x:170, y:20, crit:true},
+    {id:"uilog", x:320, y:10, crit:false},
+    {id:"webserver", x:320, y:70, crit:false}
+  ];
+  let svg = `<rect x="10" y="10" width="275" height="65" rx="8" fill="none" stroke="#4DA3FF" stroke-dasharray="4 3"/>`;
+  svg += `<line x1="130" y1="42" x2="170" y2="42" stroke="#8FA3BA" stroke-width="2"/>`;
+  svg += `<line x1="280" y1="35" x2="320" y2="30" stroke="#8FA3BA" stroke-width="1.5"/>`;
+  svg += `<line x1="280" y1="50" x2="320" y2="90" stroke="#8FA3BA" stroke-width="1.5"/>`;
+  for (const n of nodes) {
+    const p = procs[n.id] || {alive:false, pid:"-", restarts:0, qnx_role:""};
+    const col = p.alive ? "#3DD68C" : "#FF5C5C";
+    svg += `<g><title>${p.qnx_role}</title>
+      <rect x="${n.x}" y="${n.y}" width="110" height="44" rx="8" fill="#1B2C42" stroke="${col}"/>
+      <circle cx="${n.x+12}" cy="${n.y+15}" r="4" fill="${col}"/>
+      <text x="${n.x+22}" y="${n.y+19}" fill="#E6EDF5" font-size="11" font-weight="700">${n.id}</text>
+      <text x="${n.x+10}" y="${n.y+35}" fill="#8FA3BA" font-size="10">pid:${p.pid||"-"} r:${p.restarts}</text>
+    </g>`;
+  }
+  document.getElementById("procSvg").innerHTML = svg;
+}
+
+function renderLatSvg(lats) {
+  if (!lats.length) { document.getElementById("latSvg").innerHTML = ""; return; }
+  const sorted = [...lats].sort((a,b)=>a-b);
+  const p50 = sorted[Math.floor(sorted.length*0.5)].toFixed(2);
+  const p99 = sorted[Math.floor(sorted.length*0.99)].toFixed(2);
+  const mx = sorted[sorted.length-1].toFixed(2);
+  document.getElementById("latStats").textContent = `p50:${p50}ms p99:${p99}ms max:${mx}ms`;
+  const maxVal = Math.max(1, sorted[sorted.length-1]);
+  const pts = lats.map((v,i) => `${(i/(Math.max(1,lats.length-1)))*350},${100-(v/maxVal)*90}`).join(" ");
+  document.getElementById("latSvg").innerHTML = `<polyline fill="none" stroke="#4DA3FF" stroke-width="2" points="${pts}"/>`;
+}
+
+const STEPS = [
+  ["All calm, 24 beds healthy", () => post("/api/scenario",{name:"calm"})],
+  ["One bed High Risk -> alert, ack wearable, buzz L1", () => post("/api/scenario",{name:"single_alert"})],
+  ["Storm: 12 simultaneous alerts", () => post("/api/scenario",{name:"storm"})],
+  ["CPU stress ON while alerts continue", () => killProc("stress_on")],
+  ["uilog killed: alerts unaffected", () => killProc("uilog")],
+  ["alertd killed mid-storm: supervisor restarts + journal replays", () => killProc("alertd")],
+  ["sgradio killed: DEGRADED state, liveness frozen, recovery", () => killProc("sgradio")],
+  ["Silent device + low battery + fault", () => post("/api/scenario",{name:"silent_device"})],
+  ["Final summary: Verify no lost alerts PASS", () => document.getElementById("verifyBtn").click()]
+];
+
+async function runAutoplay() {
+  document.body.classList.add("screenshot");
+  for (let i=0; i<STEPS.length; i++) {
+    const [cap, fn] = STEPS[i];
+    document.title = `STEP ${i+1} — ${cap}`;
+    document.getElementById("captionBar").textContent = `Step ${i+1}/9 — ${cap}`;
+    await fn();
+    await new Promise(r => setTimeout(r, 10000));
+  }
+}
+
+document.getElementById("demoBtn").onclick = runAutoplay;
+if (new URLSearchParams(location.search).get("autoplay") === "1") runAutoplay();
+
+const es = new EventSource("/api/events");
+es.onmessage = e => render(JSON.parse(e.data));
+</script>
+</body>
+</html>
