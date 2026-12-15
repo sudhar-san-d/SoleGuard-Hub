@@ -1,0 +1,14 @@
+{
+  "heartbeat_interval_s": 60,
+  "silent_after_missed": 3,
+  "lowbatt_pct": 20,
+  "alert_ack_timeout_s": 60,
+  "escalation_max_levels": 3,
+  "alert_cooldown_s": 300,
+  "device_count": 24,
+  "restart_delay_ms": 200,
+  "sgradio_port": 9000,
+  "alertd_port": 9001,
+  "web_port": 8080,
+  "data_dir": "./data"
+}
