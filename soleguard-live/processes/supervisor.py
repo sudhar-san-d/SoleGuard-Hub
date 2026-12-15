@@ -20,6 +20,7 @@ class ManagedProc:
         self.died_time = 0.0
         self.last_recovery_ms = 0
         self.restarting = False
+        self.restart_history = []
 
 
 def spawn_proc(mp: ManagedProc, root_dir: str, env: dict) -> None:
@@ -27,6 +28,8 @@ def spawn_proc(mp: ManagedProc, root_dir: str, env: dict) -> None:
     mp.start_time = time.monotonic()
     if mp.died_time > 0:
         mp.last_recovery_ms = int((mp.start_time - mp.died_time) * 1000)
+        mp.restart_history.append({"ts": time.strftime("%H:%M:%S"), "restart_ms": mp.last_recovery_ms})
+        mp.restart_history = mp.restart_history[-20:]
     mp.restarting = False
 
 
@@ -45,6 +48,7 @@ def write_health(path: str, procs: list, stress_on: bool, last_recovery: dict) -
                 "restarts": p.restarts,
                 "uptime_s": round(now - p.start_time, 1) if (p.proc and p.proc.poll() is None) else 0.0,
                 "last_recovery_ms": p.last_recovery_ms,
+                "restart_history": p.restart_history,
                 "critical": p.critical,
                 "qnx_role": p.qnx_role,
             }

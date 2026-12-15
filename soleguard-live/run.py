@@ -13,6 +13,7 @@ def main() -> None:
     parser.add_argument("--scenario", default="calm", help="Initial scenario (calm, storm, etc.)")
     parser.add_argument("--duration", type=float, default=4.0, help="Headless run duration in seconds")
     parser.add_argument("--keep-state", action="store_true", help="Preserve existing data/ state on startup")
+    parser.add_argument("--seed-history", action="store_true", help="Seed 30m of simulated heartbeat history")
     args = parser.parse_args()
 
     os.environ.setdefault("SG_FAST", "1")
@@ -26,6 +27,17 @@ def main() -> None:
                     os.remove(p)
                 except OSError:
                     pass
+
+    if args.seed_history and not args.headless:
+        import json, time
+        os.makedirs(cfg.data_dir, exist_ok=True)
+        ev_path = os.path.join(cfg.data_dir, "events.log")
+        now_t = time.time()
+        with open(ev_path, "a", encoding="utf-8") as f:
+            for m in range(30, 0, -5):
+                ts = time.strftime("%H:%M:%S", time.localtime(now_t - m * 60))
+                f.write(json.dumps({"ts": ts, "kind": "HEARTBEAT", "device_id": (m % 24) + 1,
+                                    "detail": "simulated history", "simulated": True}) + "\n")
 
     if args.headless:
         summary = run_supervisor(headless=True, scenario=args.scenario, duration_s=args.duration)

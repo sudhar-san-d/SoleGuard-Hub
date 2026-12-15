@@ -3,599 +3,521 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SoleGuard Hub — Live Simulation</title>
+<title>SoleGuard Hub — Ops Console</title>
 <style>
 :root {
-  --bg: #0E1621; --surface: #152233; --surface-2: #1B2C42;
-  --text: #E6EDF5; --muted: #8FA3BA; --border: rgba(255,255,255,0.09);
-  --ok: #3DD68C; --info: #4DA3FF; --warn: #F5B53D;
-  --danger: #FF5C5C; --pulse: #FF2E4D; --offline: #5B6B7D; --acked: #2B8A88;
+  --bg: #F6F7F9; --surface: #FFFFFF; --surface-2: #EEF0F4;
+  --text: #111827; --muted: #4B5563; --border: #D1D5DB;
+  --accent: #2563EB; --ok: #059669; --warn: #D97706; --danger: #DC2626; --offline: #6B7280;
 }
-body.light {
-  --bg: #F2F5F9; --surface: #FFFFFF; --surface-2: #E8EEF5;
-  --text: #142030; --muted: #52657A; --border: rgba(0,0,0,0.1);
+body.dark {
+  --bg: #181A1F; --surface: #20232A; --surface-2: #282C34;
+  --text: #E5E7EB; --muted: #9CA3AF; --border: #374151;
+  --accent: #60A5FA; --ok: #34D399; --warn: #FBBF24; --danger: #F87171; --offline: #9CA3AF;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100vh; overflow: hidden; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.35;
+  background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.4;
   font-variant-numeric: tabular-nums; display: flex; flex-direction: column;
 }
-button, select {
-  font: inherit; color: var(--text); background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer;
+button, select, input {
+  font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px;
 }
-button:focus-visible, select:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
-.topbar {
-  height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
-  padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); gap: 12px;
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+.header {
+  height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--border); gap: 8px;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
-.tabs { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 8px; }
-.tab { background: transparent; border: none; padding: 4px 12px; border-radius: 6px; font-weight: 600; color: var(--muted); }
-.tab.active { background: var(--surface-2); color: var(--text); }
-.pill {
-  padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 11px;
-  background: rgba(61,214,140,0.15); color: var(--ok); border: 1px solid var(--ok);
+.header-left, .header-right { display: flex; align-items: center; gap: 8px; }
+.demo-prog { height: 3px; background: var(--surface-2); flex-shrink: 0; display: none; }
+.demo-prog.on { display: block; }
+.demo-prog-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s; }
+.shell { flex: 1; min-height: 0; display: flex; }
+.rail {
+  width: 168px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
+  padding: 8px; display: flex; flex-direction: column; gap: 4px;
 }
-.pill.degraded { background: rgba(255,92,92,0.15); color: var(--danger); border-color: var(--danger); }
-.honesty {
-  height: 28px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-  background: #1A2433; color: #F5B53D; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--border);
+@media (max-width: 1440px) { .rail { width: 52px; } .rail-lbl { display: none; } }
+.nav-btn {
+  display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid transparent;
+  background: transparent; text-align: left; border-radius: 4px; color: var(--muted); font-weight: 500;
 }
-body.light .honesty { background: #FFF4DC; color: #7A4F00; }
-.caption-bar {
-  display: none; flex-shrink: 0; background: var(--info); color: #08121E; padding: 8px 16px;
-  font-size: 15px; font-weight: 700; text-align: center;
-}
-body.screenshot .caption-bar { display: block; }
-body.screenshot .demo-drawer { display: none !important; }
-body.screenshot .kpi-val { font-size: 32px; }
-.proof-banner {
-  display: none; flex-shrink: 0; background: rgba(61,214,140,0.15); color: var(--ok);
-  border-bottom: 1px solid var(--ok); padding: 6px 16px; font-weight: 700;
-  justify-content: space-between; align-items: center;
-}
-.proof-banner.show { display: flex; }
-.stepper { display: flex; gap: 4px; align-items: center; }
-.step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); }
-.step-dot.active { background: var(--info); border-color: var(--info); }
-.main { flex: 1; min-height: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
-.view { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; }
+.nav-btn.active { background: var(--surface-2); color: var(--text); border-color: var(--border); font-weight: 600; }
+.content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px; gap: 8px; }
+.view { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 8px; }
 .view.active { display: flex; }
-.kpis { height: 88px; flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; min-height: 0; }
-.kpi-lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
-.kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; transition: all 0.25s ease; }
-.ward-area { flex: 1; min-height: 0; display: grid; grid-template-columns: 60% 1fr; gap: 10px; }
-.ward-grid {
-  display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr);
-  gap: 8px; height: 100%; min-height: 0;
+.statusbar {
+  height: 26px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px; background: var(--surface); border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--muted);
 }
-.bed {
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-  padding: 8px; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between;
-  position: relative; min-height: 0;
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; min-height: 0; }
+.summary-strip {
+  display: flex; align-items: center; gap: 16px; padding: 6px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font-size: 13px;
 }
-.bed.alerting { border-color: var(--danger); }
-.bed.pulsing { border-color: var(--pulse); animation: pulse 1s infinite; }
-.bed.acked { border-color: var(--acked); }
-.bed.silent { border-color: var(--offline); opacity: 0.78; }
-.bed.warn { border-color: var(--warn); }
-@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,46,77,0.5); } 50% { box-shadow: 0 0 0 4px rgba(255,46,77,0.15); } }
-@media (prefers-reduced-motion: reduce) { .bed.pulsing { animation: none; } }
-.bed-top { display: flex; justify-content: space-between; align-items: baseline; }
-.bed-num { font-size: 16px; font-weight: 700; }
-.bed-alias { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 78px; }
-.bed-mid { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; }
-.bed-bot { display: flex; align-items: center; gap: 6px; }
-.hb-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.batt-bar { flex: 1; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden; }
-.batt-fill { height: 100%; background: var(--ok); }
-.replayed-badge { font-size: 11px; color: var(--info); font-weight: 700; }
-.right-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.scroll-box { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.q-group { background: var(--surface-2); border-radius: 8px; padding: 6px 8px; }
-.q-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-top: 1px solid var(--border); font-size: 12px; }
-.chips { display: flex; gap: 4px; flex-wrap: wrap; }
-.chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
-.chip.on { background: var(--info); color: #08121E; font-weight: 700; }
-.strip {
-  height: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
-  cursor: pointer; gap: 12px;
+.ward-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 70% 1fr; gap: 8px; }
+.table-wrap { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; cursor: pointer; }
+tr:hover { background: var(--surface-2); }
+tr.selected { background: var(--surface-2); outline: 1px solid var(--accent); }
+.sys-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; }
+.hw-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 160px 1fr 260px; gap: 8px; }
+.hw-canvas {
+  background-color: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+  background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 16px 16px;
 }
-.strip-nodes { display: flex; align-items: center; gap: 10px; }
-.s-node { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 11px; }
-.hub-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.2fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
-.demo-drawer {
-  position: fixed; top: 84px; right: -320px; width: 300px; bottom: 16px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  padding: 14px; transition: right 0.2s; z-index: 60; display: flex; flex-direction: column; gap: 8px;
+.hw-console { height: 150px; flex-shrink: 0; display: flex; flex-direction: column; }
+.sheet {
+  position: fixed; top: 44px; right: -320px; width: 300px; bottom: 26px;
+  background: var(--surface); border-left: 1px solid var(--border); padding: 12px;
+  transition: right 0.15s; z-index: 40; display: flex; flex-direction: column; gap: 8px;
 }
-.demo-drawer.open { right: 16px; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
-.outage-overlay { opacity: 0.55; filter: grayscale(0.4); }
+.sheet.open { right: 0; }
+body.screenshot .rail, body.screenshot .sheet { display: none !important; }
+.palette-bg {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 80;
+  align-items: flex-start; justify-content: center; padding-top: 80px;
+}
+.palette-bg.open { display: flex; }
+.palette { width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.pal-item { padding: 6px 8px; cursor: pointer; border-radius: 4px; }
+.pal-item:hover { background: var(--surface-2); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; }
 </style>
 </head>
 <body>
-<div class="topbar">
-  <div class="brand">
-    <span>SoleGuard Hub</span>
-    <div class="tabs">
-      <button id="tabWard" class="tab active" onclick="setView('ward')">Ward (W)</button>
-      <button id="tabHub" class="tab" onclick="setView('hub')">Hub internals (H)</button>
-      <button id="tabHw" class="tab" onclick="setView('hw')">Hardware Lab (L)</button>
-    </div>
+<div class="header">
+  <div class="header-left">
+    <strong>SoleGuard Hub</strong>
+    <span style="color:var(--muted)">/</span>
+    <span id="crumb">Ward</span>
+    <span id="hubInd" class="mono" style="margin-left:8px;">● Healthy</span>
     <select id="scenarioSel" aria-label="Scenario">
-      <option value="calm">1. Calm</option>
-      <option value="single_alert">2. Single Alert</option>
-      <option value="storm">3. Storm (12)</option>
-      <option value="silent_device">4. Silent Device</option>
-      <option value="low_battery_fault">5. Low Batt + Fault</option>
-      <option value="lossy_link">6. Lossy Link</option>
-      <option value="radio_outage">7. Radio Outage</option>
-      <option value="chaos_demo">8. Chaos Demo</option>
+      <option value="calm">Calm</option>
+      <option value="single_alert">Single alert</option>
+      <option value="storm">Storm (12)</option>
+      <option value="silent_device">Silent device</option>
+      <option value="low_battery_fault">Low battery + fault</option>
+      <option value="lossy_link">Lossy link</option>
+      <option value="radio_outage">Radio outage</option>
+      <option value="chaos_demo">Chaos demo</option>
     </select>
-    <span id="hubPill" class="pill">Healthy</span>
+    <span id="demoCap" style="color:var(--accent);font-weight:600;"></span>
   </div>
-  <div style="display:flex;gap:8px;align-items:center;">
-    <div id="stepper" class="stepper" title="9-step guided demo"></div>
-    <button id="demoBtn">Guided demo</button>
-    <button onclick="toggleDrawer()">Controls (K)</button>
-    <button id="shotBtn">Screenshot (S)</button>
-    <button id="themeBtn">Theme (T)</button>
+  <div class="header-right">
+    <button onclick="openPalette()" title="Ctrl+K">Command (Ctrl+K)</button>
+    <button onclick="runAutoplay()">Guided demo</button>
+    <button onclick="toggleSheet('ctrlSheet')">Controls (K)</button>
+    <button onclick="document.body.classList.toggle('screenshot')">Screenshot (S)</button>
+    <button onclick="document.body.classList.toggle('dark')">Theme (T)</button>
     <span id="clock" class="mono">--:--:--</span>
   </div>
 </div>
-<div class="honesty">SIMULATION — virtual wearables, hub logic running as host processes. Not running on QNX. Prototype, not certified.</div>
-<div id="captionBar" class="caption-bar">Ready</div>
-<div id="proofBanner" class="proof-banner">
-  <span id="proofText"></span>
-  <button onclick="document.getElementById('proofBanner').classList.remove('show')">Dismiss</button>
-</div>
+<div id="demoProg" class="demo-prog"><div id="demoProgFill" class="demo-prog-fill"></div></div>
 
-<div id="mainWrap" class="main">
-  <div id="wardView" class="view active">
-    <div class="kpis">
-      <div class="card"><div class="kpi-lbl">Active Alerts</div><div id="kActive" class="kpi-val" style="color:var(--danger)">0</div></div>
-      <div class="card"><div class="kpi-lbl">Unacknowledged</div><div id="kUnack" class="kpi-val" style="color:var(--warn)">0</div></div>
-      <div class="card"><div class="kpi-lbl">Silent</div><div id="kSilent" class="kpi-val" style="color:var(--muted)">0</div></div>
-      <div class="card"><div class="kpi-lbl">Low Battery</div><div id="kLow" class="kpi-val" style="color:var(--warn)">0</div></div>
-      <div class="card" title="journal vs sent count"><div class="kpi-lbl">Delivered / Lost</div><div id="kDeliv" class="kpi-val" style="color:var(--ok)">0 / 0</div></div>
-    </div>
-    <div class="ward-area">
-      <div class="card" style="display:flex;flex-direction:column;">
-        <div id="wardGrid" class="ward-grid"></div>
-      </div>
-      <div class="right-col">
-        <div class="card" style="flex:1;display:flex;flex-direction:column;">
-          <strong>Alert Queue (by Escalation)</strong>
-          <div id="alertQueue" class="scroll-box"></div>
+<div class="shell">
+  <nav class="rail" aria-label="Primary">
+    <button class="nav-btn active" id="nav-ward" onclick="setView('ward')"><span>⊞</span><span class="rail-lbl">Ward</span></button>
+    <button class="nav-btn" id="nav-sys" onclick="setView('sys')"><span>◫</span><span class="rail-lbl">System</span></button>
+    <button class="nav-btn" id="nav-hw" onclick="setView('hw')"><span>⏣</span><span class="rail-lbl">Hardware Lab</span></button>
+    <button class="nav-btn" id="nav-log" onclick="setView('log')"><span>≡</span><span class="rail-lbl">Event log</span></button>
+    <button class="nav-btn" id="nav-set" onclick="setView('set')"><span>⚙</span><span class="rail-lbl">Settings</span></button>
+  </nav>
+
+  <main class="content">
+    <!-- WARD VIEW -->
+    <div id="view-ward" class="view active">
+      <div id="summaryStrip" class="summary-strip">0 active · 0 unacknowledged · 0 silent · 0 low battery · Alerts delivered 0 of 0 (lost 0)</div>
+      <div id="alertSection" class="panel" style="padding:6px 12px;">No active alerts</div>
+      <div class="ward-main">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th onclick="sortBy('device_id')">Bed</th>
+                <th onclick="sortBy('alias')">Patient</th>
+                <th onclick="sortBy('alert_state')">Status</th>
+                <th onclick="sortBy('last_risk')">Risk</th>
+                <th onclick="sortBy('battery')">Battery</th>
+                <th onclick="sortBy('link_state')">Signal</th>
+                <th onclick="sortBy('last_rx_age_s')">Last heartbeat</th>
+                <th onclick="sortBy('esc_level')">Escalation</th>
+              </tr>
+            </thead>
+            <tbody id="wardTbody"></tbody>
+          </table>
         </div>
-        <div class="card" style="flex:1;display:flex;flex-direction:column;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Timeline</strong>
-            <div class="chips" id="filterChips"></div>
+        <div class="panel" style="display:flex;flex-direction:column;">
+          <strong id="detailTitle">Bed detail</strong>
+          <div id="detailBody" class="scroll" style="margin-top:8px;color:var(--muted);">Select a bed to see its timeline.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM VIEW -->
+    <div id="view-sys" class="view">
+      <div class="sys-grid">
+        <div class="panel" style="display:flex;flex-direction:column;">
+          <strong>Process swimlanes (host simulation)</strong>
+          <svg id="sysSvg" viewBox="0 0 520 180" width="100%" height="100%"></svg>
+        </div>
+        <div class="panel" style="display:flex;flex-direction:column;">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>Response time (host simulation)</strong>
+            <span id="latStats" class="mono" style="color:var(--muted)">No alerts yet</span>
           </div>
-          <div id="timeline" class="scroll-box mono"></div>
+          <svg id="latSvg" viewBox="0 0 420 140" width="100%" height="100%"></svg>
         </div>
-      </div>
-    </div>
-    <div class="card strip" onclick="setView('hub')" title="Click to open Hub internals">
-      <div><strong>Hub Health</strong><div class="mono" style="color:var(--muted)">Click for internals</div></div>
-      <div id="stripNodes" class="strip-nodes"></div>
-    </div>
-  </div>
-
-  <div id="hubView" class="view">
-    <div class="hub-grid">
-      <div class="card" style="display:flex;flex-direction:column;">
-        <strong>Process Flow (Critical Path Bracketed)</strong>
-        <svg id="procSvg" viewBox="0 0 520 180" width="100%" height="100%"></svg>
-      </div>
-      <div class="card" style="display:flex;flex-direction:column;">
-        <div style="display:flex;justify-content:space-between;">
-          <strong>Response Time (host simulation)</strong>
-          <span id="latStats" class="mono" style="color:var(--muted)">p50:-- p99:-- max:--</span>
-        </div>
-        <svg id="latSvg" viewBox="0 0 420 150" width="100%" height="100%"></svg>
-      </div>
-      <div class="card" style="display:flex;flex-direction:column;">
-        <strong>Journal (last 12 records)</strong>
-        <div id="jrnList" class="scroll-box mono"></div>
-      </div>
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
-        <div>
-          <strong>Proof &amp; Reconciliation</strong>
-          <div id="proofCounters" class="mono" style="margin-top:8px;font-size:13px;"></div>
-          <div id="proofRec" class="mono" style="margin-top:6px;color:var(--muted);"></div>
-        </div>
-        <div>
-          <button id="verifyBtn" style="width:100%;padding:10px;font-weight:700;">Verify no lost alerts</button>
-          <div id="verifyRes" class="mono" style="margin-top:6px;font-weight:700;"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="hwView" class="view">
-    <div class="honesty" style="border-radius:8px;height:26px;">VIRTUAL HARDWARE MODEL - not an emulator of the Raspberry Pi, ESP32 or QNX. Hub logic runs as host processes. Prototype, not certified.</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button id="hwPauseBtn" onclick="hwPaused=!hwPaused;this.textContent=hwPaused?'Resume (UI)':'Pause (UI)'">Pause (UI)</button>
-        <button onclick="hwPreset('heel_hotspot')">Heel hotspot</button>
-        <button onclick="hwPreset('loose_wrap')">Loose wrap</button>
-        <button onclick="hwPreset('low_battery')">Low battery</button>
-        <button onclick="hwPreset('unplugged')">Wearable unplugged</button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button onclick="hwZoom=1;hwPanX=0;hwPanY=0;applyHwTransform()">Fit</button>
-        <button onclick="toggleDiagramModal()">diagram.json</button>
-      </div>
-    </div>
-    <div style="flex:1;min-height:0;display:grid;grid-template-columns:70% 1fr;gap:10px;">
-      <div class="card" style="position:relative;overflow:hidden;padding:0;">
-        <svg id="hwSvg" viewBox="0 0 820 460" width="100%" height="100%" style="cursor:grab;user-select:none;"></svg>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;min-height:0;">
-        <div class="card" style="flex:1;overflow-y:auto;">
-          <strong>Inspector</strong> <span class="mono" style="color:var(--muted)">threshold stub (real firmware: Random Forest)</span>
-          <div id="hwInspector" style="margin-top:6px;"></div>
-        </div>
-        <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>Serial Monitor</strong>
-            <button onclick="hwRawHex=!hwRawHex">Hex</button>
+        <div class="panel" style="display:flex;flex-direction:column;">
+          <strong>Journal (last 12 records)</strong>
+          <div class="scroll">
+            <table class="mono"><thead><tr><th>Time</th><th>Type</th><th>Bed</th><th>Level</th><th>CRC</th></tr></thead><tbody id="jrnTbody"></tbody></table>
           </div>
-          <div id="hwSerial" class="scroll-box mono"></div>
         </div>
-        <div class="card" style="flex:0.7;overflow-y:auto;">
-          <strong>Pi Pin State (design)</strong>
-          <div id="hwPins" class="mono" style="margin-top:4px;font-size:11px;"></div>
+        <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <strong>Proof &amp; availability</strong>
+            <div id="proofCounters" class="mono" style="margin-top:6px;"></div>
+            <div id="availStrips" class="mono" style="margin-top:6px;"></div>
+          </div>
+          <div>
+            <button id="verifyBtn" style="width:100%;">Verify no lost alerts</button>
+            <div id="verifyRes" class="mono" style="margin-top:4px;"></div>
+          </div>
         </div>
       </div>
     </div>
-  </div>
+
+    <!-- HARDWARE LAB VIEW -->
+    <div id="view-hw" class="view">
+      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;padding:6px 12px;">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span>Virtual hardware model, not an emulator</span>
+          <button onclick="hwPreset('heel_hotspot')">Heel hotspot</button>
+          <button onclick="hwPreset('loose_wrap')">Loose wrap</button>
+          <button onclick="hwPreset('low_battery')">Low battery</button>
+          <button onclick="hwPreset('unplugged')">Wearable unplugged</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button onclick="hwZoom=1;hwPanX=0;hwPanY=0;applyHw()">Fit</button>
+          <button onclick="toggleDiagram()">diagram.json</button>
+        </div>
+      </div>
+      <div class="hw-main">
+        <div class="panel scroll">
+          <strong>Parts</strong>
+          <div id="hwParts" style="margin-top:6px;display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+        <div class="hw-canvas">
+          <svg id="hwSvg" viewBox="0 0 760 400" width="100%" height="100%"></svg>
+        </div>
+        <div class="panel scroll">
+          <strong>Inspector</strong>
+          <div style="font-size:11px;color:var(--muted);">threshold stub (real firmware: Random Forest)</div>
+          <div id="hwInspector" style="margin-top:8px;"></div>
+        </div>
+      </div>
+      <div class="panel hw-console">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;gap:6px;">
+            <button onclick="hwConTab='serial'">Serial</button>
+            <button onclick="hwConTab='pins'">Pins (design)</button>
+            <button onclick="hwConTab='frames'">Frames</button>
+          </div>
+          <button onclick="hwRawHex=!hwRawHex">Toggle hex</button>
+        </div>
+        <div id="hwConsoleBody" class="scroll mono" style="margin-top:6px;"></div>
+      </div>
+    </div>
+
+    <!-- EVENT LOG VIEW -->
+    <div id="view-log" class="view">
+      <div class="panel scroll mono" id="fullLog"></div>
+    </div>
+
+    <!-- SETTINGS VIEW -->
+    <div id="view-set" class="view">
+      <div class="panel">
+        <strong>Settings</strong>
+        <div style="margin-top:8px;display:flex;gap:8px;">
+          <button onclick="document.body.classList.toggle('dark')">Toggle Light / Dark theme (T)</button>
+        </div>
+      </div>
+    </div>
+  </main>
 </div>
 
-<div id="diagModal" class="demo-drawer" style="width:420px;right:-440px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <strong>diagram.json (read-only)</strong>
-    <button onclick="toggleDiagramModal()">Close</button>
-  </div>
-  <pre id="diagPre" class="mono" style="flex:1;overflow:auto;background:var(--bg);padding:8px;border-radius:8px;"></pre>
+<div class="statusbar">
+  <span>Simulation. Host processes, not running on QNX. Prototype, not certified.</span>
+  <span id="statusRight" class="mono">Healthy · 0/0 up</span>
 </div>
 
-<div id="demoDrawer" class="demo-drawer">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <strong>Demo Controls (K)</strong>
-    <button onclick="toggleDrawer()">Close</button>
-  </div>
+<div id="ctrlSheet" class="sheet">
+  <div style="display:flex;justify-content:space-between;"><strong>Controls (K)</strong><button onclick="toggleSheet('ctrlSheet')">Close</button></div>
   <button onclick="killProc('sgradio')">Kill sgradio</button>
   <button onclick="killProc('alertd')">Kill alertd (Power-cut)</button>
   <button onclick="killProc('uilog')">Kill uilog</button>
   <button id="stressBtn" onclick="toggleStress()">CPU Stress: OFF</button>
-  <button onclick="post('/api/trigger',{device_id:7})">Trigger Alert Bed 7</button>
+  <button onclick="post('/api/trigger',{device_id:7})">Trigger Bed 7</button>
   <button onclick="post('/api/ack',{device_id:0})">Acknowledge All</button>
-  <button onclick="killProc('reset')" style="border-color:var(--warn);">Reset Simulation</button>
+  <button onclick="killProc('reset')">Reset Simulation</button>
+</div>
+
+<div id="palBg" class="palette-bg" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="palette">
+    <input id="palIn" placeholder="Type command..." style="width:100%;margin-bottom:6px;" oninput="filterPal(this.value)">
+    <div id="palList"></div>
+  </div>
 </div>
 
 <script>
 const NAMES = ["A. Kumar","M. Patel","R. Nair","S. Iyer","K. Rao","P. Sharma","L. Devi","V. Verma","N. Gupta","T. Menon","B. Das","C. Roy","D. Singh","E. Khan","F. Ali","G. Joshi","H. Kulkarni","J. Bose","O. Pillai","Q. Mehta","U. Bhat","W. Reddy","Y. Jain","Z. Kapoor"];
-let stressOn = false, filterKind = "ALL", lastSeenRestart = 0, lastMsgMs = Date.now();
-const expandedLevels = {3: true, 2: true, 1: true};
+let lastState = null, selectedBed = null, sortCol = "severity", stressOn = false, hwSelected = "pod1", hwConTab = "serial", hwRawHex = false, hwZoom = 1, hwPanX = 0, hwPanY = 0;
 
-async function post(u, b) { await fetch(u, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(b)}); }
-function killProc(t) { post("/api/kill", {target: t}); }
-function toggleStress() { stressOn = !stressOn; killProc(stressOn ? "stress_on" : "stress_off"); }
-function toggleDrawer() { document.getElementById("demoDrawer").classList.toggle("open"); }
-function setView(v) {
-  document.getElementById("wardView").classList.toggle("active", v === "ward");
-  document.getElementById("hubView").classList.toggle("active", v === "hub");
-  document.getElementById("hwView").classList.toggle("active", v === "hw");
-  document.getElementById("tabWard").classList.toggle("active", v === "ward");
-  document.getElementById("tabHub").classList.toggle("active", v === "hub");
-  document.getElementById("tabHw").classList.toggle("active", v === "hw");
+async function post(u,b){ await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}); }
+function killProc(t){ post("/api/kill",{target:t}); }
+function toggleStress(){ stressOn=!stressOn; killProc(stressOn?"stress_on":"stress_off"); }
+function toggleSheet(id){ document.getElementById(id).classList.toggle("open"); }
+function setView(v){
+  ["ward","sys","hw","log","set"].forEach(k => {
+    document.getElementById("view-"+k).classList.toggle("active", k===v);
+    document.getElementById("nav-"+k).classList.toggle("active", k===v);
+  });
+  document.getElementById("crumb").textContent = {ward:"Ward",sys:"System",hw:"Hardware Lab",log:"Event log",set:"Settings"}[v];
 }
-function fmtMMSS(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
-}
+function sortBy(c){ sortCol = c; if(lastState) render(lastState); }
+function fmtMMSS(sec){ const s=Math.max(0,Math.floor(sec)); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
 
-document.getElementById("scenarioSel").onchange = e => post("/api/scenario", {name: e.target.value});
-document.getElementById("shotBtn").onclick = () => document.body.classList.toggle("screenshot");
-document.getElementById("themeBtn").onclick = () => document.body.classList.toggle("light");
+document.getElementById("scenarioSel").onchange = e => post("/api/scenario",{name:e.target.value});
 document.getElementById("verifyBtn").onclick = async () => {
   const r = await (await fetch("/api/verify")).json();
   const el = document.getElementById("verifyRes");
-  el.textContent = `${r.pass ? "PASS" : "FAIL"} — sent=${r.sent}, journaled=${r.journaled}, lost=${r.lost}`;
+  el.textContent = `${r.pass?"PASS":"FAIL"} — sent=${r.sent}, journaled=${r.journaled}, lost=${r.lost}`;
   el.style.color = r.pass ? "var(--ok)" : "var(--danger)";
 };
 
-document.addEventListener("keydown", e => {
-  if (e.key === "w" || e.key === "W") setView("ward");
-  if (e.key === "h" || e.key === "H") setView("hub");
-  if (e.key === "l" || e.key === "L") setView("hw");
-  if (e.key === "k" || e.key === "K") toggleDrawer();
-  if (e.key === "s" || e.key === "S") document.body.classList.toggle("screenshot");
-  if (e.key === "t" || e.key === "T") document.body.classList.toggle("light");
-});
-
-const CHIPS = ["ALL","ALERT","ACK","ESCALATE","FAULT","SILENT","SYSTEM"];
-document.getElementById("filterChips").innerHTML = CHIPS.map(c =>
-  `<button class="chip ${c==='ALL'?'on':''}" onclick="setFilter('${c}',this)">${c}</button>`
-).join("");
-function setFilter(c, btn) {
-  filterKind = c;
-  document.querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
-  btn.classList.add("on");
+const COMMANDS = [
+  ["View: Ward", () => setView("ward")],
+  ["View: System", () => setView("sys")],
+  ["View: Hardware Lab", () => setView("hw")],
+  ["Scenario: Calm", () => post("/api/scenario",{name:"calm"})],
+  ["Scenario: Storm", () => post("/api/scenario",{name:"storm"})],
+  ["Toggle Theme", () => document.body.classList.toggle("dark")],
+  ["Toggle Screenshot Mode", () => document.body.classList.toggle("screenshot")],
+  ["Run Guided Demo", () => runAutoplay()],
+  ["Kill alertd", () => killProc("alertd")],
+  ["Kill sgradio", () => killProc("sgradio")]
+];
+function openPalette(){ document.getElementById("palBg").classList.add("open"); document.getElementById("palIn").focus(); filterPal(""); }
+function filterPal(q){
+  document.getElementById("palList").innerHTML = COMMANDS.filter(c => c[0].toLowerCase().includes(q.toLowerCase()))
+    .map((c,i) => `<div class="pal-item" onclick="COMMANDS[${COMMANDS.indexOf(c)}][1]();document.getElementById('palBg').classList.remove('open')">${c[0]}</div>`).join("");
 }
 
-document.getElementById("stepper").innerHTML = Array.from({length:9}, (_,i) => `<div class="step-dot" id="dot${i}"></div>`).join("");
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
+  if (e.key === "Escape") { document.getElementById("palBg").classList.remove("open"); document.getElementById("ctrlSheet").classList.remove("open"); return; }
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "w" || e.key === "W") setView("ward");
+  if (e.key === "h" || e.key === "H") setView("sys");
+  if (e.key === "l" || e.key === "L") setView("hw");
+  if (e.key === "k" || e.key === "K") toggleSheet("ctrlSheet");
+  if (e.key === "s" || e.key === "S") document.body.classList.toggle("screenshot");
+  if (e.key === "t" || e.key === "T") document.body.classList.toggle("dark");
+});
 
 function render(st) {
-  lastMsgMs = Date.now();
-  document.getElementById("mainWrap").classList.remove("outage-overlay");
-  const s = st.status || {}, devs = s.devices || {}, cnt = st.counters || {};
+  lastState = st;
+  const s = st.status || {}, devs = s.devices || {}, cnt = st.counters || {}, procs = (st.health && st.health.processes) || {};
   if (st.scenario) document.getElementById("scenarioSel").value = st.scenario;
   document.getElementById("clock").textContent = s.wall_time || "--:--:--";
-
-  const pill = document.getElementById("hubPill");
   const hs = st.hub_state || "DEGRADED";
-  pill.textContent = hs === "NORMAL" ? "Healthy" : hs;
-  pill.className = "pill" + (hs !== "NORMAL" ? " degraded" : "");
+  document.getElementById("hubInd").textContent = (hs==="NORMAL"?"● Healthy":"▲ "+hs);
+  document.getElementById("hubInd").style.color = hs==="NORMAL" ? "var(--ok)" : "var(--danger)";
 
-  const rec = st.last_recovery || {};
-  if (rec.restart_ms && rec.restart_ms !== lastSeenRestart) {
-    lastSeenRestart = rec.restart_ms;
-    document.getElementById("proofText").textContent = `${rec.proc} restarted in ${rec.restart_ms} ms - ${rec.replayed_count || 0} alerts replayed - ${cnt.lost || 0} lost`;
-    document.getElementById("proofBanner").classList.add("show");
-  }
+  const upCount = Object.values(procs).filter(p => p.alive).length;
+  document.getElementById("statusRight").textContent = `${hs==="NORMAL"?"Healthy":hs} · ${upCount}/${Object.keys(procs).length} up`;
 
-  let active=0, unack=0, silent=0, low=0, pulseCount=0;
-  const grid = document.getElementById("wardGrid");
-  grid.innerHTML = "";
-  const byLevel = {3: [], 2: [], 1: []};
-
+  let rows = [], active=0, unack=0, silent=0, low=0;
   for (let i=1; i<=24; i++) {
-    const d = devs[String(i)] || {device_id:i, link_state:"OK", alert_state:"IDLE", esc_level:0, battery:100, lowbatt:false, fault:false, unacked:false, last_rx_age_s:0, alert_age_s:0, replayed:false};
-    if (d.alert_state === "ALERTING") { active++; (byLevel[d.esc_level || 1] || byLevel[1]).push(d); }
+    const d = devs[String(i)] || {device_id:i, link_state:"OK", alert_state:"IDLE", esc_level:0, last_risk:0, battery:100, lowbatt:false, fault:false, unacked:false, last_rx_age_s:0, alert_age_s:0, replayed:false};
+    d.alias = NAMES[i-1];
+    if (d.alert_state === "ALERTING") active++;
     if (d.unacked) unack++;
     if (d.link_state === "SILENT") silent++;
     if (d.lowbatt) low++;
+    rows.push(d);
+  }
+  document.getElementById("summaryStrip").textContent = `${active} active · ${unack} unacknowledged · ${silent} silent · ${low} low battery · Alerts delivered ${cnt.delivered||0} of ${cnt.sent||0} (lost ${cnt.lost||0})`;
 
-    let cls = "bed", icon = "●", lbl = "Normal";
-    if (d.alert_state === "ALERTING") {
-      cls += " alerting";
-      if (d.alert_age_s <= 10 && pulseCount < 3) { cls += " pulsing"; pulseCount++; }
-      icon = "▲"; lbl = d.esc_level > 1 ? `Escalated L${d.esc_level}` : "High risk";
-    } else if (d.link_state === "SILENT") { cls += " silent"; icon = "◌"; lbl = "Silent"; }
-    else if (d.alert_state === "ACKED") { cls += " acked"; icon = "✓"; lbl = "Acked"; }
-    else if (d.fault || d.lowbatt) { cls += " warn"; icon = "⚠"; lbl = d.fault ? "Fault" : "Low batt"; }
-
-    const pips = d.alert_state === "ALERTING" ? ("●".repeat(d.esc_level) + "○".repeat(Math.max(0, 3 - d.esc_level))) : "";
-    const hbCol = d.link_state === "SILENT" ? "var(--offline)" : (d.last_rx_age_s > 6 ? "var(--warn)" : "var(--ok)");
-    const rep = d.replayed ? `<span class="replayed-badge" title="Recovered from journal after restart">↻</span>` : "";
-
-    const el = document.createElement("div");
-    el.className = cls;
-    el.innerHTML = `
-      <div class="bed-top"><span class="bed-num">${String(i).padStart(2,"0")}</span><span class="bed-alias">${NAMES[i-1]}</span></div>
-      <div class="bed-mid"><span>${icon} ${lbl}</span><span>${pips} ${rep}</span></div>
-      <div class="bed-bot"><span class="hb-dot" style="background:${hbCol}"></span><div class="batt-bar"><div class="batt-fill" style="width:${d.battery}%;background:${d.battery<=20?'var(--warn)':'var(--ok)'}"></div></div></div>
-    `;
-    el.onclick = () => post("/api/ack", {device_id: i});
-    grid.appendChild(el);
+  const alerts = rows.filter(d => d.alert_state === "ALERTING").sort((a,b) => b.esc_level - a.esc_level || b.alert_age_s - a.alert_age_s);
+  const aSec = document.getElementById("alertSection");
+  if (!alerts.length) {
+    aSec.innerHTML = `<span style="color:var(--muted)">No active alerts</span>`;
+  } else {
+    aSec.innerHTML = `<strong>Active alerts (${alerts.length})</strong> ` + alerts.slice(0,5).map(d =>
+      `<span style="margin-left:10px;">Bed ${String(d.device_id).padStart(2,"0")} L${d.esc_level} (${fmtMMSS(d.alert_age_s)}) ${d.replayed?'↻':''} <button onclick="post('/api/ack',{device_id:${d.device_id}})">Ack</button></span>`
+    ).join("") + (alerts.length > 5 ? ` <span style="color:var(--muted)">+${alerts.length-5} more</span>` : "");
   }
 
-  document.getElementById("kActive").textContent = active;
-  document.getElementById("kUnack").textContent = unack;
-  document.getElementById("kSilent").textContent = silent;
-  document.getElementById("kLow").textContent = low;
-  document.getElementById("kDeliv").textContent = `${cnt.delivered || 0} / ${cnt.lost || 0}`;
+  rows.sort((a,b) => {
+    if (sortCol === "severity") return (b.alert_state==="ALERTING") - (a.alert_state==="ALERTING") || b.esc_level - a.esc_level || a.device_id - b.device_id;
+    return a[sortCol] > b[sortCol] ? 1 : -1;
+  });
 
-  const qEl = document.getElementById("alertQueue");
-  qEl.innerHTML = "";
-  for (const lvl of [3, 2, 1]) {
-    const arr = byLevel[lvl].sort((a,b) => b.alert_age_s - a.alert_age_s);
-    if (!arr.length) continue;
-    const open = expandedLevels[lvl];
-    const shown = open ? arr : arr.slice(0, 2);
-    const grp = document.createElement("div");
-    grp.className = "q-group";
-    grp.innerHTML = `<div style="display:flex;justify-content:space-between;cursor:pointer;" onclick="expandedLevels[${lvl}]=!expandedLevels[${lvl}]"><strong>L${lvl} (${arr.length})</strong><span>${open?'▾':'▸'}</span></div>` +
-      shown.map(d => `<div class="q-row"><span>Bed ${String(d.device_id).padStart(2,"0")} · ${NAMES[d.device_id-1]} (${fmtMMSS(d.alert_age_s)})</span><button onclick="post('/api/ack',{device_id:${d.device_id}})">Ack</button></div>`).join("") +
-      (!open && arr.length > 2 ? `<div class="mono" style="color:var(--muted)">+${arr.length-2} more</div>` : "");
-    qEl.appendChild(grp);
-  }
-  if (!active) qEl.innerHTML = `<div style="color:var(--muted)">No active alerts</div>`;
-
-  const evs = (st.events || []).filter(e => filterKind === "ALL" || e.kind === filterKind);
-  const grouped = [];
-  for (const e of evs) {
-    const prev = grouped[grouped.length - 1];
-    if (prev && prev.kind === e.kind && prev.detail === e.detail) { prev.count++; prev.beds.add(e.device_id); }
-    else grouped.push({ts: e.ts, kind: e.kind, detail: e.detail, count: 1, beds: new Set([e.device_id])});
-  }
-  document.getElementById("timeline").innerHTML = grouped.map(g =>
-    `<div>[${g.ts}] <strong>${g.kind}${g.count>1?' x'+g.count:''}</strong> beds:${[...g.beds].slice(0,4).join(",")} ${g.detail}</div>`
-  ).join("");
-
-  const procs = (st.health && st.health.processes) || {};
-  document.getElementById("stripNodes").innerHTML = ["sgradio","alertd","uilog","webserver"].map(k => {
-    const p = procs[k] || {alive:false, uptime_s:0, restarts:0};
-    return `<div class="s-node"><span style="color:${p.alive?'var(--ok)':'var(--danger)'}">●</span> <strong>${k}</strong> up:${p.uptime_s}s r:${p.restarts}</div>`;
+  document.getElementById("wardTbody").innerHTML = rows.map(d => {
+    const marker = d.alert_state==="ALERTING" ? "▲" : (d.link_state==="SILENT" ? "◌" : (d.fault||d.lowbatt ? "■" : "●"));
+    const col = d.alert_state==="ALERTING" ? "var(--danger)" : (d.link_state==="SILENT" ? "var(--offline)" : (d.fault||d.lowbatt ? "var(--warn)" : "var(--ok)"));
+    return `<tr class="${selectedBed===d.device_id?'selected':''}" onclick="selectBed(${d.device_id})">
+      <td class="mono">${String(d.device_id).padStart(2,"0")}</td><td>${d.alias}</td>
+      <td><span style="color:${col}">${marker}</span> ${d.alert_state} ${d.replayed?'↻':''}</td>
+      <td>${d.last_risk}</td><td>${d.battery}%</td><td>${d.link_state}</td>
+      <td class="mono">${d.last_rx_age_s}s</td><td>${d.esc_level?'L'+d.esc_level:'-'}</td>
+    </tr>`;
   }).join("");
 
-  stressOn = !!(st.health && st.health.stress_on);
-  document.getElementById("stressBtn").textContent = `CPU Stress: ${stressOn ? "ON" : "OFF"}`;
-  renderProcSvg(procs);
-  renderLatSvg(s.latencies_ms || []);
-  document.getElementById("jrnList").innerHTML = (st.journal_tail || []).map(r => `<div>${r.type} bed=${r.device_id} seq=${r.seq} esc=${r.esc}</div>`).join("");
-  document.getElementById("proofCounters").textContent = `Sent: ${cnt.sent||0} | Journaled: ${cnt.journaled||0} | Delivered: ${cnt.delivered||0} | Lost: ${cnt.lost||0}`;
-  document.getElementById("proofRec").textContent = rec.restart_ms ? `Last recovery: ${rec.proc} restarted in ${rec.restart_ms} ms, ${rec.replayed_count||0} alerts replayed` : "No restarts recorded yet";
-}
+  if (selectedBed) {
+    const d = rows.find(r => r.device_id === selectedBed);
+    if (d) {
+      document.getElementById("detailTitle").textContent = `Bed ${String(d.device_id).padStart(2,"0")} · ${d.alias}`;
+      const evs = (st.events || []).filter(e => e.device_id === d.device_id).slice(0,12);
+      document.getElementById("detailBody").innerHTML = `<div>State: <strong>${d.alert_state}</strong> | Batt: ${d.battery}%</div>
+        <button style="margin:6px 0;" onclick="post('/api/ack',{device_id:${d.device_id}})">Acknowledge</button>
+        <div class="mono">${evs.map(e=>`<div>[${e.ts}] ${e.kind} ${e.detail}</div>`).join("") || "No events"}</div>`;
+    }
+  }
 
-function renderProcSvg(procs) {
-  const nodes = [{id:"sgradio",x:30,y:30},{id:"alertd",x:185,y:30},{id:"uilog",x:355,y:15},{id:"webserver",x:355,y:95}];
-  let svg = `<rect x="15" y="12" width="295" height="86" rx="10" fill="none" stroke="#4DA3FF" stroke-dasharray="5 3"/>`;
-  svg += `<text x="22" y="25" fill="#4DA3FF" font-size="10">CRITICAL PATH</text>`;
-  svg += `<line x1="150" y1="56" x2="185" y2="56" stroke="#8FA3BA" stroke-width="2"/>`;
-  svg += `<line x1="305" y1="45" x2="355" y2="40" stroke="#8FA3BA" stroke-width="1.5"/>`;
-  svg += `<line x1="305" y1="65" x2="355" y2="120" stroke="#8FA3BA" stroke-width="1.5"/>`;
+  document.getElementById("jrnTbody").innerHTML = (st.journal_tail || []).map(r =>
+    `<tr><td>${r.ts_ms}</td><td>${r.type}</td><td>${r.device_id}</td><td>L${r.esc}</td><td>OK</td></tr>`
+  ).join("");
+  document.getElementById("proofCounters").textContent = `Sent: ${cnt.sent||0} | Journaled: ${cnt.journaled||0} | Delivered: ${cnt.delivered||0} | Lost: ${cnt.lost||0}`;
+  document.getElementById("availStrips").innerHTML = Object.values(procs).map(p =>
+    `<div>${p.name}: ${p.alive?'UP':'DOWN'} (restarts:${p.restarts}, last:${p.last_recovery_ms}ms)</div>`
+  ).join("");
+  document.getElementById("fullLog").innerHTML = (st.events || []).map(e =>
+    `<div>[${e.ts}] ${e.kind} bed=${e.device_id} ${e.detail} ${e.simulated?'(simulated history)':''}</div>`
+  ).join("");
+  renderSysSvg(procs);
+  renderLatSvg(s.latencies_ms || []);
+}
+function selectBed(id){ selectedBed = id; if(lastState) render(lastState); }
+
+function renderSysSvg(procs) {
+  const nodes = [{id:"sgradio",x:40,y:40},{id:"alertd",x:190,y:40},{id:"uilog",x:350,y:25},{id:"webserver",x:350,y:100}];
+  let svg = `<rect x="25" y="15" width="300" height="90" rx="4" fill="none" stroke="var(--accent)" stroke-dasharray="4 3"/>`;
+  svg += `<text x="32" y="28" fill="var(--accent)" font-size="10">Critical partition</text>`;
+  svg += `<line x1="150" y1="60" x2="190" y2="60" stroke="var(--muted)" stroke-width="1.5"/>`;
+  svg += `<line x1="300" y1="55" x2="350" y2="45" stroke="var(--muted)" stroke-width="1.5"/>`;
+  svg += `<line x1="300" y1="65" x2="350" y2="120" stroke="var(--muted)" stroke-width="1.5"/>`;
   for (const n of nodes) {
     const p = procs[n.id] || {alive:false, pid:"-", restarts:0, qnx_role:""};
-    const col = p.alive ? "#3DD68C" : "#FF5C5C";
-    svg += `<g><title>${p.qnx_role}</title><rect x="${n.x}" y="${n.y}" width="120" height="52" rx="8" fill="#1B2C42" stroke="${col}"/><circle cx="${n.x+14}" cy="${n.y+18}" r="4" fill="${col}"/><text x="${n.x+24}" y="${n.y+22}" fill="#E6EDF5" font-size="12" font-weight="700">${n.id}</text><text x="${n.x+12}" y="${n.y+40}" fill="#8FA3BA" font-size="10">pid:${p.pid||"-"} r:${p.restarts}</text></g>`;
+    svg += `<g><title>${p.qnx_role}</title><rect x="${n.x}" y="${n.y}" width="110" height="44" rx="4" fill="var(--surface-2)" stroke="var(--border)"/>
+      <circle cx="${n.x+12}" cy="${n.y+15}" r="4" fill="${p.alive?'var(--ok)':'var(--danger)'}"/>
+      <text x="${n.x+22}" y="${n.y+19}" fill="var(--text)" font-size="11" font-weight="600">${n.id}</text>
+      <text x="${n.x+10}" y="${n.y+35}" fill="var(--muted)" font-size="10">pid:${p.pid||'-'} r:${p.restarts}</text></g>`;
   }
-  document.getElementById("procSvg").innerHTML = svg;
+  document.getElementById("sysSvg").innerHTML = svg;
 }
 
 function renderLatSvg(lats) {
-  if (!lats.length) { document.getElementById("latSvg").innerHTML = ""; return; }
+  if (!lats.length) { document.getElementById("latStats").textContent = "No alerts yet"; document.getElementById("latSvg").innerHTML = ""; return; }
   const sorted = [...lats].sort((a,b)=>a-b);
   document.getElementById("latStats").textContent = `p50:${sorted[Math.floor(sorted.length*0.5)].toFixed(2)}ms p99:${sorted[Math.floor(sorted.length*0.99)].toFixed(2)}ms max:${sorted[sorted.length-1].toFixed(2)}ms`;
-  const maxVal = Math.max(1, sorted[sorted.length-1]);
-  const pts = lats.map((v,i) => `${(i/(Math.max(1,lats.length-1)))*410},${140-(v/maxVal)*125}`).join(" ");
-  document.getElementById("latSvg").innerHTML = `<polyline fill="none" stroke="#4DA3FF" stroke-width="2" points="${pts}"/>`;
+  const mx = Math.max(1, sorted[sorted.length-1]);
+  const pts = lats.map((v,i)=>`${(i/(Math.max(1,lats.length-1)))*410},${130-(v/mx)*115}`).join(" ");
+  document.getElementById("latSvg").innerHTML = `<polyline fill="none" stroke="var(--accent)" stroke-width="1.5" points="${pts}"/>`;
+}
+
+async function hwPreset(name){
+  if(name==="heel_hotspot"){ await post("/api/hw/sensor",{device:1,field:"pressure_0",value:270}); await post("/api/hw/sensor",{device:1,field:"temp_c",value:38.2}); }
+  else if(name==="low_battery"){ await post("/api/hw/sensor",{device:2,field:"battery_pct",value:12}); }
+  else await post("/api/hw/preset",{name});
+}
+function applyHw(){ const g=document.getElementById("hwRoot"); if(g) g.setAttribute("transform",`translate(${hwPanX},${hwPanY}) scale(${hwZoom})`); }
+function renderHw(data) {
+  const hw = data.hw || {}, pods = hw.pods || {}, br = hw.bridge || {}, pi = hw.pi || {};
+  document.getElementById("hwParts").innerHTML = (data.parts || []).map(p => `<button onclick="hwSelected='${p.id}'">${p.id}</button>`).join("");
+  let svg = `<g id="hwRoot" transform="translate(${hwPanX},${hwPanY}) scale(${hwZoom})">`;
+  svg += `<path d="M 220 100 L 320 100" stroke="#2563EB" stroke-width="2" fill="none"/>`;
+  svg += `<path d="M 320 125 L 220 125" stroke="#059669" stroke-width="2" fill="none"/>`;
+  svg += `<path d="M 220 150 L 320 150" stroke="#111827" stroke-width="2" fill="none"/>`;
+  svg += `<g onclick="hwSelected='pi4'" style="cursor:pointer"><title>UART on QNX: /dev/ser1 (UNVERIFIED)</title>
+    <rect x="40" y="50" width="180" height="130" rx="4" fill="var(--surface-2)" stroke="var(--border)"/>
+    <text x="50" y="70" fill="var(--text)" font-size="11" font-weight="600">Raspberry Pi 4</text>
+    <text x="50" y="84" fill="var(--muted)" font-size="9">QNX 8.0 target (simulated)</text></g>`;
+  svg += `<g onclick="hwSelected='esp_bridge'" style="cursor:pointer">
+    <rect x="320" y="65" width="140" height="100" rx="4" fill="var(--surface-2)" stroke="var(--border)"/>
+    <text x="330" y="85" fill="var(--text)" font-size="11" font-weight="600">ESP32 Bridge</text>
+    <text x="330" y="102" fill="var(--muted)" font-size="10">Buzzer: ${br.buzzer_on?'ON L'+br.buzzer_level:'OFF'}</text></g>`;
+  svg += `<g onclick="post('/api/hw/button',{})" style="cursor:pointer"><rect x="490" y="90" width="70" height="32" rx="4" fill="var(--surface-2)" stroke="var(--accent)"/><text x="502" y="110" fill="var(--text)" font-size="10">ACK BTN</text></g>`;
+  [1,2,3].forEach((id,idx)=>{
+    const px = 40 + idx*230, py = 230, p = pods[String(id)] || {pressure_kpa:[60,55,50],temp_c:31.5,battery_pct:90,risk:0};
+    svg += `<g onclick="hwSelected='pod${id}'" style="cursor:pointer"><rect x="${px}" y="${py}" width="180" height="110" rx="4" fill="var(--surface-2)" stroke="${p.risk===3?'var(--danger)':'var(--border)'}"/>
+      <text x="${px+10}" y="${py+20}" fill="var(--text)" font-size="11" font-weight="600">Pod ${id} (Risk ${p.risk})</text>
+      <text x="${px+10}" y="${py+38}" fill="var(--muted)" font-size="10">${p.pressure_kpa.join('/')} kPa · ${p.temp_c}C · ${p.battery_pct}%</text></g>`;
+  });
+  svg += `</g>`;
+  document.getElementById("hwSvg").innerHTML = svg;
+
+  const insp = document.getElementById("hwInspector");
+  if (hwSelected.startsWith("pod")) {
+    const id = hwSelected.replace("pod",""), p = pods[id] || {pressure_kpa:[60,55,50],temp_c:31.5,battery_pct:90,risk:0};
+    insp.innerHTML = `<div><strong>Pod ${id}</strong> (Risk ${p.risk})</div>
+      <label class="mono">Heel kPa (${p.pressure_kpa[0]})<input type="range" min="0" max="320" value="${p.pressure_kpa[0]}" onchange="post('/api/hw/sensor',{device:${id},field:'pressure_0',value:this.value})"></label><br>
+      <label class="mono">Temp C (${p.temp_c})<input type="range" min="28" max="42" step="0.5" value="${p.temp_c}" onchange="post('/api/hw/sensor',{device:${id},field:'temp_c',value:this.value})"></label><br>
+      <label class="mono">Batt % (${p.battery_pct})<input type="range" min="5" max="100" value="${p.battery_pct}" onchange="post('/api/hw/sensor',{device:${id},field:'battery_pct',value:this.value})"></label>`;
+  } else { insp.innerHTML = `<div class="mono">Selected: ${hwSelected}</div>`; }
+
+  const cBody = document.getElementById("hwConsoleBody");
+  if (hwConTab === "serial") {
+    cBody.innerHTML = (hw.uart_ring || []).slice(-15).reverse().map(fr => `<div>${fr.dir} dev=${fr.device_id} type=0x${fr.ftype.toString(16)} risk=${fr.risk} ${hwRawHex?fr.hex:''}</div>`).join("");
+  } else if (hwConTab === "pins") {
+    cBody.innerHTML = `Pin 8 GPIO14_TXD (design): TX=${pi.uart_tx_count||0} | Pin 10 GPIO15_RXD (design): RX=${pi.uart_rx_count||0} | Pin 6 GND | Pin 1 3V3`;
+  } else {
+    cBody.innerHTML = `Total ring frames: ${(hw.uart_ring||[]).length}`;
+  }
 }
 
 const STEPS = [
   ["All calm, 24 beds healthy", "ward", () => post("/api/scenario",{name:"calm"})],
   ["One bed High Risk -> alert, ack wearable, buzz L1", "ward", () => post("/api/scenario",{name:"single_alert"})],
   ["Storm: 12 simultaneous alerts", "ward", () => post("/api/scenario",{name:"storm"})],
-  ["CPU stress ON while alerts continue", "hub", () => killProc("stress_on")],
-  ["uilog killed: alerts unaffected", "ward", () => killProc("uilog")],
-  ["alertd killed mid-storm: supervisor restarts + journal replays", "hub", () => killProc("alertd")],
-  ["sgradio killed: DEGRADED state, liveness frozen, recovery", "hub", () => killProc("sgradio")],
+  ["CPU stress ON while alerts continue", "sys", () => killProc("stress_on")],
+  ["uilog killed: alerts unaffected", "sys", () => killProc("uilog")],
+  ["alertd killed mid-storm: supervisor restarts + journal replays", "sys", () => killProc("alertd")],
+  ["sgradio killed: DEGRADED state, liveness frozen, recovery", "sys", () => killProc("sgradio")],
+  ["Hardware Lab: calm bench", "hw", () => {}],
+  ["Hardware Lab: heel hotspot -> alert", "hw", () => hwPreset("heel_hotspot")],
+  ["Hardware Lab: alertd recovery", "hw", () => killProc("alertd")],
   ["Silent device + low battery + fault", "ward", () => post("/api/scenario",{name:"silent_device"})],
-  ["Final summary: Verify no lost alerts PASS", "hub", () => document.getElementById("verifyBtn").click()]
+  ["Final summary: Verify no lost alerts PASS", "sys", () => document.getElementById("verifyBtn").click()]
 ];
 
 async function runAutoplay() {
-  document.body.classList.add("screenshot");
+  document.getElementById("demoProg").classList.add("on");
   for (let i=0; i<STEPS.length; i++) {
     const [cap, view, fn] = STEPS[i];
-    document.querySelectorAll(".step-dot").forEach((d,idx) => d.classList.toggle("active", idx <= i));
     document.title = `STEP ${i+1} — ${cap}`;
-    document.getElementById("captionBar").textContent = `Step ${i+1}/9 — ${cap}`;
+    document.getElementById("demoCap").textContent = `Step ${i+1}/12 — ${cap}`;
+    document.getElementById("demoProgFill").style.width = `${((i+1)/STEPS.length)*100}%`;
     setView(view);
     await fn();
     await new Promise(r => setTimeout(r, 10000));
   }
 }
 
-document.getElementById("demoBtn").onclick = runAutoplay;
 if (new URLSearchParams(location.search).get("autoplay") === "1") runAutoplay();
-
 const es = new EventSource("/api/events");
 es.onmessage = e => render(JSON.parse(e.data));
 es.addEventListener("hw", e => renderHw(JSON.parse(e.data)));
-setInterval(() => { if (Date.now() - lastMsgMs > 3000) document.getElementById("mainWrap").classList.add("outage-overlay"); }, 1000);
-
-let hwPaused = false, hwRawHex = false, hwSelected = "pod1", hwZoom = 1, hwPanX = 0, hwPanY = 0;
-function applyHwTransform() {
-  const g = document.getElementById("hwRoot");
-  if (g) g.setAttribute("transform", `translate(${hwPanX},${hwPanY}) scale(${hwZoom})`);
-}
-async function toggleDiagramModal() {
-  const m = document.getElementById("diagModal");
-  const open = m.style.right === "16px";
-  m.style.right = open ? "-440px" : "16px";
-  if (!open) {
-    const d = await (await fetch("/api/hw/diagram")).json();
-    document.getElementById("diagPre").textContent = JSON.stringify(d, null, 2);
-  }
-}
-async function hwPreset(name) {
-  if (name === "heel_hotspot") {
-    await post("/api/hw/sensor", {device:1, field:"pressure_0", value:270});
-    await post("/api/hw/sensor", {device:1, field:"temp_c", value:38.2});
-  } else if (name === "low_battery") {
-    await post("/api/hw/sensor", {device:2, field:"battery_pct", value:12});
-  } else {
-    await post("/api/hw/preset", {name});
-  }
-}
-function renderHw(data) {
-  if (hwPaused) return;
-  const hw = data.hw || {}, pods = hw.pods || {}, br = hw.bridge || {}, pi = hw.pi || {};
-  const ledCol = br.led_color === "red" ? "#FF5C5C" : (br.led_color === "amber" ? "#F5B53D" : "#3DD68C");
-  let svg = `<g id="hwRoot" transform="translate(${hwPanX},${hwPanY}) scale(${hwZoom})">`;
-  // Wires
-  svg += `<path d="M 240 120 L 340 120" stroke="#4DA3FF" stroke-width="2.5" fill="none"/>`;
-  svg += `<path d="M 340 145 L 240 145" stroke="#3DD68C" stroke-width="2.5" fill="none"/>`;
-  svg += `<path d="M 240 170 L 340 170" stroke="#5B6B7D" stroke-width="2" fill="none"/>`;
-  svg += `<path d="M 240 95 L 340 95" stroke="#FF5C5C" stroke-width="2" fill="none"/>`;
-  // Pi 4
-  svg += `<g onclick="hwSelected='pi4'" style="cursor:pointer"><title>UART on QNX: /dev/ser1 (UNVERIFIED)</title>
-    <rect x="40" y="60" width="200" height="150" rx="10" fill="#1B2C42" stroke="#3DD68C" stroke-width="2"/>
-    <text x="52" y="82" fill="#E6EDF5" font-size="12" font-weight="700">Raspberry Pi 4</text>
-    <text x="52" y="96" fill="#8FA3BA" font-size="9">intended QNX 8.0 hub target (simulated)</text>
-    <rect x="215" y="85" width="20" height="100" fill="#0E1621" stroke="#8FA3BA"/>
-    <circle cx="60" cy="192" r="5" fill="${pi.activity_led?'#3DD68C':'#5B6B7D'}"/>
-    <text x="72" y="196" fill="#8FA3BA" font-size="10">ACT LED | RX:${pi.uart_rx_count||0} TX:${pi.uart_tx_count||0}</text>
-  </g>`;
-  // ESP32 Bridge
-  svg += `<g onclick="hwSelected='esp_bridge'" style="cursor:pointer">
-    <rect x="340" y="75" width="150" height="120" rx="8" fill="#1B2C42" stroke="#4DA3FF" stroke-width="2"/>
-    <text x="352" y="96" fill="#E6EDF5" font-size="12" font-weight="700">ESP32 Bridge</text>
-    <text x="352" y="112" fill="#8FA3BA" font-size="10">ESP-NOW &lt;-&gt; UART</text>
-    <circle cx="360" cy="170" r="6" fill="${ledCol}"/>
-    <text x="372" y="174" fill="#E6EDF5" font-size="10">LED: ${br.led_color||'green'}</text>
-  </g>`;
-  // Buzzer + ACK Button
-  svg += `<g onclick="hwSelected='buzzer'" style="cursor:pointer">
-    <circle cx="555" cy="95" r="24" fill="#1B2C42" stroke="${br.buzzer_on?'#FF5C5C':'#8FA3BA'}" stroke-width="2"/>
-    <text x="538" y="99" fill="#E6EDF5" font-size="10">${br.buzzer_on?'BUZZ L'+br.buzzer_level:'Buzzer'}</text>
-  </g>`;
-  svg += `<g onclick="post('/api/hw/button',{})" style="cursor:pointer">
-    <rect x="530" y="140" width="60" height="36" rx="6" fill="#2B8A88" stroke="#3DD68C"/>
-    <text x="540" y="162" fill="#E6EDF5" font-size="10" font-weight="700">ACK BTN</text>
-  </g>`;
-  // 3 Wearable Pods
-  [1,2,3].forEach((id, idx) => {
-    const px = 60 + idx * 240, py = 275, p = pods[String(id)] || {pressure_kpa:[60,55,50], temp_c:31.5, battery_pct:90, risk:0};
-    const col = p.risk === 3 ? "#FF5C5C" : (p.risk > 0 ? "#F5B53D" : "#3DD68C");
-    svg += `<path d="M ${px+80} ${py} Q 415 230 415 195" stroke="${p.risk===3?'#FF5C5C':'#4DA3FF'}" stroke-dasharray="4 3" fill="none"/>`;
-    svg += `<g onclick="hwSelected='pod${id}'" style="cursor:pointer">
-      <rect x="${px}" y="${py}" width="170" height="130" rx="10" fill="#1B2C42" stroke="${col}" stroke-width="2"/>
-      <text x="${px+12}" y="${py+20}" fill="#E6EDF5" font-size="12" font-weight="700">Pod ${id} (Bed 0${id})</text>
-      <text x="${px+12}" y="${py+38}" fill="#8FA3BA" font-size="10">Risk:${p.risk} | ${p.temp_c}C | ${p.battery_pct}%</text>
-      <text x="${px+12}" y="${py+56}" fill="#8FA3BA" font-size="10">FSR: ${p.pressure_kpa.join('/')} kPa</text>
-    </g>`;
-  });
-  svg += `</g>`;
-  document.getElementById("hwSvg").innerHTML = svg;
-
-  // Inspector
-  const insp = document.getElementById("hwInspector");
-  if (hwSelected.startsWith("pod")) {
-    const id = hwSelected.replace("pod", ""), p = pods[id] || {pressure_kpa:[60,55,50], temp_c:31.5, battery_pct:90, risk:0};
-    insp.innerHTML = `<div><strong>Pod ${id}</strong> (Risk: ${p.risk})</div>
-      <label class="mono">Heel kPa (${p.pressure_kpa[0]})<input type="range" min="0" max="320" value="${p.pressure_kpa[0]}" onchange="post('/api/hw/sensor',{device:${id},field:'pressure_0',value:this.value})"></label><br>
-      <label class="mono">Temp C (${p.temp_c})<input type="range" min="28" max="42" step="0.5" value="${p.temp_c}" onchange="post('/api/hw/sensor',{device:${id},field:'temp_c',value:this.value})"></label><br>
-      <label class="mono">Batt % (${p.battery_pct})<input type="range" min="5" max="100" value="${p.battery_pct}" onchange="post('/api/hw/sensor',{device:${id},field:'battery_pct',value:this.value})"></label>`;
-  } else if (hwSelected === "pi4") {
-    const procs = data.processes || {};
-    insp.innerHTML = `<strong>Raspberry Pi 4 Processes</strong>` + ["sgradio","alertd","uilog","webserver"].map(k => {
-      const pr = procs[k] || {};
-      return `<div class="mono">${pr.alive?'●':'✕'} ${k} pid:${pr.pid||'-'} r:${pr.restarts||0}</div>`;
-    }).join("");
-  } else {
-    insp.innerHTML = `<div class="mono">Selected: ${hwSelected}</div>`;
-  }
-
-  // Serial monitor
-  const ring = (hw.uart_ring || []).slice(-20).reverse();
-  document.getElementById("hwSerial").innerHTML = ring.map(fr =>
-    `<div>${fr.dir} dev=${fr.device_id} type=0x${fr.ftype.toString(16)} risk=${fr.risk} ${hwRawHex?fr.hex:''}</div>`
-  ).join("");
-
-  // Pin table
-  document.getElementById("hwPins").innerHTML = `Pin 8 GPIO14_TXD: ACTIVE (TX:${pi.uart_tx_count||0})<br>Pin 10 GPIO15_RXD: ACTIVE (RX:${pi.uart_rx_count||0})<br>Pin 6 GND: LOW | Pin 1 3V3: HIGH`;
-}
 </script>
 </body>
 </html>
