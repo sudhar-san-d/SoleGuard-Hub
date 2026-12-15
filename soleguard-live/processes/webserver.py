@@ -68,7 +68,20 @@ def build_state() -> dict:
         for r in recs[-12:]
     ]
 
+    sent = fleet.get("sent_alerts", 0)
+    delivered = fleet.get("acked_alerts", 0)
+    lost = max(0, sent - jrn_alerts)
+    rec_info = dict(health.get("last_recovery") or {})
+    if rec_info:
+        rec_info["replayed_count"] = sum(
+            1 for d in status.get("devices", {}).values() if d.get("replayed")
+        )
+
     return {
+        "scenario": fleet.get("scenario", "calm"),
+        "hub_state": status.get("hub_state", "DEGRADED"),
+        "counters": {"sent": sent, "journaled": jrn_alerts, "delivered": delivered, "lost": lost},
+        "last_recovery": rec_info,
         "status": status,
         "health": health,
         "fleet": fleet,
@@ -140,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
 
         d = CFG.data_dir
         if self.path == "/api/scenario":
-            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "scenario", "name": body.get("name", "calm")})
+            write_cmd(os.path.join(d, "sup_cmd.json"), {"action": "scenario_reset", "name": body.get("name", "calm")})
             self.send_json(200, {"ok": True})
         elif self.path == "/api/trigger":
             write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "trigger_alert", "device_id": body.get("device_id", 1)})

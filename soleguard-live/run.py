@@ -12,10 +12,20 @@ def main() -> None:
     parser.add_argument("--headless", action="store_true", help="Run without webserver and print summary")
     parser.add_argument("--scenario", default="calm", help="Initial scenario (calm, storm, etc.)")
     parser.add_argument("--duration", type=float, default=4.0, help="Headless run duration in seconds")
+    parser.add_argument("--keep-state", action="store_true", help="Preserve existing data/ state on startup")
     args = parser.parse_args()
 
     os.environ.setdefault("SG_FAST", "1")
     cfg = load_config()
+
+    if not args.keep_state and os.path.isdir(cfg.data_dir):
+        for fname in os.listdir(cfg.data_dir):
+            p = os.path.join(cfg.data_dir, fname)
+            if os.path.isfile(p):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
 
     if args.headless:
         summary = run_supervisor(headless=True, scenario=args.scenario, duration_s=args.duration)

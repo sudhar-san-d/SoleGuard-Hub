@@ -30,11 +30,12 @@ def spawn_proc(mp: ManagedProc, root_dir: str, env: dict) -> None:
     mp.restarting = False
 
 
-def write_health(path: str, procs: list, stress_on: bool) -> None:
+def write_health(path: str, procs: list, stress_on: bool, last_recovery: dict) -> None:
     now = time.monotonic()
     data = {
         "supervisor_pid": os.getpid(),
         "stress_on": stress_on,
+        "last_recovery": last_recovery,
         "processes": {
             p.name: {
                 "name": p.name,
@@ -81,6 +82,7 @@ def run_supervisor(headless: bool = False, scenario: str = "calm", duration_s: f
         time.sleep(0.05)
 
     stress_proc = None
+    last_recovery = {}
     t_start = time.monotonic()
 
     try:
@@ -94,6 +96,7 @@ def run_supervisor(headless: bool = False, scenario: str = "calm", duration_s: f
                         mp.restarts += 1
                     elif (now - mp.died_time) * 1000 >= cfg.restart_delay_ms:
                         spawn_proc(mp, root_dir, env)
+                        last_recovery = {"proc": mp.name, "restart_ms": mp.last_recovery_ms}
 
             if os.path.exists(sup_cmd_path):
                 try:
@@ -119,10 +122,19 @@ def run_supervisor(headless: bool = False, scenario: str = "calm", duration_s: f
                         for mp in managed:
                             if mp.name in ("alertd", "fleet") and mp.proc and mp.proc.poll() is None:
                                 mp.proc.terminate()
+                    elif act == "scenario_reset":
+                        env["SG_SCENARIO"] = cmd.get("name", "calm")
+                        for fname in ("journal.bin", "status.json", "events.log", "ward_human.log", "fleet_stats.json"):
+                            p = os.path.join(cfg.data_dir, fname)
+                            if os.path.exists(p):
+                                os.remove(p)
+                        for mp in managed:
+                            if mp.name in ("alertd", "fleet") and mp.proc and mp.proc.poll() is None:
+                                mp.proc.terminate()
                 except (OSError, json.JSONDecodeError):
                     pass
 
-            write_health(health_path, managed, stress_proc is not None and stress_proc.poll() is None)
+            write_health(health_path, managed, stress_proc is not None and stress_proc.poll() is None, last_recovery)
 
             if duration_s > 0 and (now - t_start) >= duration_s:
                 break

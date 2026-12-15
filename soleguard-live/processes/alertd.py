@@ -71,6 +71,7 @@ def write_status(
                 "unacked": d.unacked,
                 "last_rx_age_s": max(0.0, round((t_ms - d.last_rx_ms) / 1000.0, 1)) if d.last_rx_ms else 0.0,
                 "alert_age_s": max(0.0, round((t_ms - d.alert_start_ms) / 1000.0, 1)) if d.alert_state == "ALERTING" else 0.0,
+                "replayed": getattr(d, "replayed", False),
             }
             for d in sorted(devices.values(), key=lambda x: x.device_id)
         },
@@ -101,6 +102,9 @@ def main() -> None:
 
     devices: Dict[int, DeviceState] = {}
     recs, corrupt = replay_journal(jrn_path, devices)
+    for d in devices.values():
+        if d.alert_state == "ALERTING":
+            d.replayed = True
     replayed = len(recs)
     latencies: deque = deque(maxlen=200)
     hub_state = HUB_DEGRADED
