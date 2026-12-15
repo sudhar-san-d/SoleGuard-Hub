@@ -1,0 +1,9 @@
+*.o
+*.exe
+*.out
+*.bin
+build/
+.pio/
+__pycache__/
+*.pyc
+.DS_Store
