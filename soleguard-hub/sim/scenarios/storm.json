@@ -1,0 +1,12 @@
+{
+  "name": "storm",
+  "description": "High-rate alert storm across many wearables",
+  "device_count": 16,
+  "duration_s": 3.0,
+  "interval_ms": 50,
+  "alert_prob": 0.5,
+  "drop_prob": 0.0,
+  "corrupt_prob": 0.0,
+  "silent_devices": [],
+  "burst_size": 2
+}

@@ -1,0 +1,12 @@
+{
+  "name": "silent_device",
+  "description": "One wearable stops transmitting to trigger silent-device detection",
+  "device_count": 4,
+  "duration_s": 5.0,
+  "interval_ms": 250,
+  "alert_prob": 0.05,
+  "drop_prob": 0.0,
+  "corrupt_prob": 0.0,
+  "silent_devices": [3],
+  "burst_size": 1
+}

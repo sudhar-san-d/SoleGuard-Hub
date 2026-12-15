@@ -1,0 +1,12 @@
+{
+  "name": "burst",
+  "description": "Periodic bursts of frames per interval",
+  "device_count": 4,
+  "duration_s": 4.0,
+  "interval_ms": 500,
+  "alert_prob": 0.25,
+  "drop_prob": 0.0,
+  "corrupt_prob": 0.0,
+  "silent_devices": [],
+  "burst_size": 5
+}
