@@ -62,7 +62,7 @@ def write_health(path: str, procs: list, stress_on: bool, last_recovery: dict) -
         try:
             os.replace(tmp, path)
             break
-        except PermissionError:
+        except (PermissionError, FileNotFoundError):
             time.sleep(0.005)
 
 
