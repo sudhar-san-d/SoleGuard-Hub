@@ -19,3 +19,10 @@ python run.py
 - `alertd` -> critical `SCHED_FIFO` alert daemon
 - `supervisor` -> `supervisor` / HAM (`ha/ham.h`)
 - `uilog` + `webserver` -> non-critical `SCHED_RR` UI/logging
+
+## Hardware Lab (Virtual Bench)
+> **VIRTUAL HARDWARE MODEL** — not an emulator of the Raspberry Pi, ESP32 or QNX. Hub logic runs as host processes. Prototype, not certified.
+
+- **Simulated**: Raspberry Pi 4, ESP32 bridge, buzzer, RGB LED, ACK button, and 3 wearable pods (threshold stub; real firmware uses Random Forest).
+- **Real**: 12-byte CRC16-CCITT frames, `sgradio` -> `alertd` -> `journal.bin` pipeline, and `/api/hw` + `/api/hw/diagram` endpoints.
+- **Wiring (design)**: `Pi pin 8 (GPIO14_TXD) -> Bridge RX`, `Bridge TX -> Pi pin 10 (GPIO15_RXD)`, `Pi pin 6 (GND) -> Bridge GND`, `Pi pin 1 (3V3) -> Bridge 3V3`.

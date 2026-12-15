@@ -8,6 +8,9 @@ SHOTS = [
     ("07_sgradio_killed_degraded.png", "sgradio killed: DEGRADED state, liveness frozen, recovery"),
     ("08_silent_lowbatt_fault.png", "Silent device + low battery + fault"),
     ("09_final_verify_pass.png", "Final summary: Verify no lost alerts PASS"),
+    ("hw_1_calm.png", "Hardware Lab H1: calm bench"),
+    ("hw_2_hotspot_alert.png", "Hardware Lab H2: heel hotspot -> alert, buzzer + LED active"),
+    ("hw_3_alertd_recovery.png", "Hardware Lab H3: alertd killed -> Pi process list restart + replay"),
 ]
 
 if __name__ == "__main__":

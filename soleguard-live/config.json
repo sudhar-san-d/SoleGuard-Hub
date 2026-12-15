@@ -10,5 +10,10 @@
   "sgradio_port": 9000,
   "alertd_port": 9001,
   "web_port": 8080,
-  "data_dir": "./data"
+  "data_dir": "./data",
+  "hw_linked_devices": [1, 2, 3],
+  "hw_pressure_warn_kpa": 180,
+  "hw_pressure_high_kpa": 250,
+  "hw_temp_warn_c": 34.0,
+  "hw_temp_high_c": 37.5
 }

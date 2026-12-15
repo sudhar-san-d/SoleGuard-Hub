@@ -17,6 +17,11 @@ class Config:
     alertd_port: int = 9001
     web_port: int = 8080
     data_dir: str = "./data"
+    hw_linked_devices: tuple = (1, 2, 3)
+    hw_pressure_warn_kpa: int = 180
+    hw_pressure_high_kpa: int = 250
+    hw_temp_warn_c: float = 34.0
+    hw_temp_high_c: float = 37.5
 
 
 def load_config(path: str = "config.json") -> Config:

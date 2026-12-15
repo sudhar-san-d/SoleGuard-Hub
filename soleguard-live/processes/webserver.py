@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.config import load_config
 from common.core import JRN_ALERT
 from common.journal import replay_journal
+from processes.hw_model import CONNECTIONS, PARTS, compute_risk, export_diagram, load_hw_state, save_hw_state
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = load_config()
@@ -43,6 +44,18 @@ def write_cmd(path: str, payload: dict) -> None:
             break
         except PermissionError:
             time.sleep(0.005)
+
+
+def build_hw_state() -> dict:
+    d = CFG.data_dir
+    hw = load_hw_state(os.path.join(d, "hw_state.json"), CFG)
+    health = read_json(os.path.join(d, "proc_health.json"), {"processes": {}, "stress_on": False})
+    return {
+        "hw": hw,
+        "processes": health.get("processes", {}),
+        "parts": PARTS,
+        "connections": CONNECTIONS,
+    }
 
 
 def build_state() -> dict:
@@ -125,6 +138,20 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif self.path == "/api/state":
             self.send_json(200, build_state())
+        elif self.path == "/api/hw":
+            self.send_json(200, build_hw_state())
+        elif self.path == "/api/hw/diagram":
+            self.send_json(200, export_diagram())
+        elif self.path.startswith("/api/hw/uart"):
+            since = 0
+            if "since=" in self.path:
+                try:
+                    since = int(self.path.split("since=")[1].split("&")[0])
+                except ValueError:
+                    since = 0
+            hw = load_hw_state(os.path.join(CFG.data_dir, "hw_state.json"), CFG)
+            frames = [fr for fr in hw.get("uart_ring", []) if fr.get("id", 0) > since]
+            self.send_json(200, {"frames": frames})
         elif self.path == "/api/verify":
             st = build_state()
             sent = st["fleet"].get("sent_alerts", 0)
@@ -140,10 +167,37 @@ class Handler(BaseHTTPRequestHandler):
                 while True:
                     payload = json.dumps(build_state())
                     self.wfile.write(f"data: {payload}\n\n".encode("utf-8"))
+                    hw_payload = json.dumps(build_hw_state())
+                    self.wfile.write(f"event: hw\ndata: {hw_payload}\n\n".encode("utf-8"))
                     self.wfile.flush()
                     time.sleep(0.5)
             except (OSError, BrokenPipeError):
                 pass
+        elif self.path == "/api/hw/sensor":
+            dev_id = int(body.get("device", 1))
+            field = body.get("field", "")
+            val = body.get("value", 0)
+            hw_path = os.path.join(d, "hw_state.json")
+            hw = load_hw_state(hw_path, CFG)
+            pod = hw["pods"].get(str(dev_id))
+            if pod:
+                if field.startswith("pressure_"):
+                    idx = int(field.split("_")[1])
+                    pod["pressure_kpa"][idx] = float(val)
+                elif field == "temp_c":
+                    pod["temp_c"] = float(val)
+                elif field == "battery_pct":
+                    pod["battery_pct"] = int(val)
+                pod["risk"] = compute_risk(pod["pressure_kpa"], pod["temp_c"], CFG)
+                save_hw_state(hw_path, hw)
+            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "hw_sensor", "device": dev_id})
+            self.send_json(200, {"ok": True})
+        elif self.path == "/api/hw/button":
+            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "hw_button"})
+            self.send_json(200, {"ok": True})
+        elif self.path == "/api/hw/preset":
+            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "hw_preset", "name": body.get("name", "")})
+            self.send_json(200, {"ok": True})
         else:
             self.send_response(404)
             self.end_headers()
@@ -172,6 +226,31 @@ class Handler(BaseHTTPRequestHandler):
                 write_cmd(os.path.join(d, "sup_cmd.json"), {"action": target})
             else:
                 write_cmd(os.path.join(d, "sup_cmd.json"), {"action": "kill", "target": target})
+            self.send_json(200, {"ok": True})
+        elif self.path == "/api/hw/sensor":
+            dev_id = int(body.get("device", 1))
+            field = body.get("field", "")
+            val = body.get("value", 0)
+            hw_path = os.path.join(d, "hw_state.json")
+            hw = load_hw_state(hw_path, CFG)
+            pod = hw["pods"].get(str(dev_id))
+            if pod:
+                if field.startswith("pressure_"):
+                    idx = int(field.split("_")[1])
+                    pod["pressure_kpa"][idx] = float(val)
+                elif field == "temp_c":
+                    pod["temp_c"] = float(val)
+                elif field == "battery_pct":
+                    pod["battery_pct"] = int(val)
+                pod["risk"] = compute_risk(pod["pressure_kpa"], pod["temp_c"], CFG)
+                save_hw_state(hw_path, hw)
+            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "hw_sensor", "device": dev_id})
+            self.send_json(200, {"ok": True})
+        elif self.path == "/api/hw/button":
+            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "hw_button"})
+            self.send_json(200, {"ok": True})
+        elif self.path == "/api/hw/preset":
+            write_cmd(os.path.join(d, "fleet_cmd.json"), {"action": "hw_preset", "name": body.get("name", "")})
             self.send_json(200, {"ok": True})
         else:
             self.send_response(404)

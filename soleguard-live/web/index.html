@@ -125,6 +125,7 @@ body.screenshot .kpi-val { font-size: 32px; }
     <div class="tabs">
       <button id="tabWard" class="tab active" onclick="setView('ward')">Ward (W)</button>
       <button id="tabHub" class="tab" onclick="setView('hub')">Hub internals (H)</button>
+      <button id="tabHw" class="tab" onclick="setView('hw')">Hardware Lab (L)</button>
     </div>
     <select id="scenarioSel" aria-label="Scenario">
       <option value="calm">1. Calm</option>
@@ -217,6 +218,53 @@ body.screenshot .kpi-val { font-size: 32px; }
       </div>
     </div>
   </div>
+
+  <div id="hwView" class="view">
+    <div class="honesty" style="border-radius:8px;height:26px;">VIRTUAL HARDWARE MODEL - not an emulator of the Raspberry Pi, ESP32 or QNX. Hub logic runs as host processes. Prototype, not certified.</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="hwPauseBtn" onclick="hwPaused=!hwPaused;this.textContent=hwPaused?'Resume (UI)':'Pause (UI)'">Pause (UI)</button>
+        <button onclick="hwPreset('heel_hotspot')">Heel hotspot</button>
+        <button onclick="hwPreset('loose_wrap')">Loose wrap</button>
+        <button onclick="hwPreset('low_battery')">Low battery</button>
+        <button onclick="hwPreset('unplugged')">Wearable unplugged</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button onclick="hwZoom=1;hwPanX=0;hwPanY=0;applyHwTransform()">Fit</button>
+        <button onclick="toggleDiagramModal()">diagram.json</button>
+      </div>
+    </div>
+    <div style="flex:1;min-height:0;display:grid;grid-template-columns:70% 1fr;gap:10px;">
+      <div class="card" style="position:relative;overflow:hidden;padding:0;">
+        <svg id="hwSvg" viewBox="0 0 820 460" width="100%" height="100%" style="cursor:grab;user-select:none;"></svg>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-height:0;">
+        <div class="card" style="flex:1;overflow-y:auto;">
+          <strong>Inspector</strong> <span class="mono" style="color:var(--muted)">threshold stub (real firmware: Random Forest)</span>
+          <div id="hwInspector" style="margin-top:6px;"></div>
+        </div>
+        <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Serial Monitor</strong>
+            <button onclick="hwRawHex=!hwRawHex">Hex</button>
+          </div>
+          <div id="hwSerial" class="scroll-box mono"></div>
+        </div>
+        <div class="card" style="flex:0.7;overflow-y:auto;">
+          <strong>Pi Pin State (design)</strong>
+          <div id="hwPins" class="mono" style="margin-top:4px;font-size:11px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="diagModal" class="demo-drawer" style="width:420px;right:-440px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong>diagram.json (read-only)</strong>
+    <button onclick="toggleDiagramModal()">Close</button>
+  </div>
+  <pre id="diagPre" class="mono" style="flex:1;overflow:auto;background:var(--bg);padding:8px;border-radius:8px;"></pre>
 </div>
 
 <div id="demoDrawer" class="demo-drawer">
@@ -245,8 +293,10 @@ function toggleDrawer() { document.getElementById("demoDrawer").classList.toggle
 function setView(v) {
   document.getElementById("wardView").classList.toggle("active", v === "ward");
   document.getElementById("hubView").classList.toggle("active", v === "hub");
+  document.getElementById("hwView").classList.toggle("active", v === "hw");
   document.getElementById("tabWard").classList.toggle("active", v === "ward");
   document.getElementById("tabHub").classList.toggle("active", v === "hub");
+  document.getElementById("tabHw").classList.toggle("active", v === "hw");
 }
 function fmtMMSS(sec) {
   const s = Math.max(0, Math.floor(sec));
@@ -266,6 +316,7 @@ document.getElementById("verifyBtn").onclick = async () => {
 document.addEventListener("keydown", e => {
   if (e.key === "w" || e.key === "W") setView("ward");
   if (e.key === "h" || e.key === "H") setView("hub");
+  if (e.key === "l" || e.key === "L") setView("hw");
   if (e.key === "k" || e.key === "K") toggleDrawer();
   if (e.key === "s" || e.key === "S") document.body.classList.toggle("screenshot");
   if (e.key === "t" || e.key === "T") document.body.classList.toggle("light");
@@ -440,7 +491,111 @@ if (new URLSearchParams(location.search).get("autoplay") === "1") runAutoplay();
 
 const es = new EventSource("/api/events");
 es.onmessage = e => render(JSON.parse(e.data));
+es.addEventListener("hw", e => renderHw(JSON.parse(e.data)));
 setInterval(() => { if (Date.now() - lastMsgMs > 3000) document.getElementById("mainWrap").classList.add("outage-overlay"); }, 1000);
+
+let hwPaused = false, hwRawHex = false, hwSelected = "pod1", hwZoom = 1, hwPanX = 0, hwPanY = 0;
+function applyHwTransform() {
+  const g = document.getElementById("hwRoot");
+  if (g) g.setAttribute("transform", `translate(${hwPanX},${hwPanY}) scale(${hwZoom})`);
+}
+async function toggleDiagramModal() {
+  const m = document.getElementById("diagModal");
+  const open = m.style.right === "16px";
+  m.style.right = open ? "-440px" : "16px";
+  if (!open) {
+    const d = await (await fetch("/api/hw/diagram")).json();
+    document.getElementById("diagPre").textContent = JSON.stringify(d, null, 2);
+  }
+}
+async function hwPreset(name) {
+  if (name === "heel_hotspot") {
+    await post("/api/hw/sensor", {device:1, field:"pressure_0", value:270});
+    await post("/api/hw/sensor", {device:1, field:"temp_c", value:38.2});
+  } else if (name === "low_battery") {
+    await post("/api/hw/sensor", {device:2, field:"battery_pct", value:12});
+  } else {
+    await post("/api/hw/preset", {name});
+  }
+}
+function renderHw(data) {
+  if (hwPaused) return;
+  const hw = data.hw || {}, pods = hw.pods || {}, br = hw.bridge || {}, pi = hw.pi || {};
+  const ledCol = br.led_color === "red" ? "#FF5C5C" : (br.led_color === "amber" ? "#F5B53D" : "#3DD68C");
+  let svg = `<g id="hwRoot" transform="translate(${hwPanX},${hwPanY}) scale(${hwZoom})">`;
+  // Wires
+  svg += `<path d="M 240 120 L 340 120" stroke="#4DA3FF" stroke-width="2.5" fill="none"/>`;
+  svg += `<path d="M 340 145 L 240 145" stroke="#3DD68C" stroke-width="2.5" fill="none"/>`;
+  svg += `<path d="M 240 170 L 340 170" stroke="#5B6B7D" stroke-width="2" fill="none"/>`;
+  svg += `<path d="M 240 95 L 340 95" stroke="#FF5C5C" stroke-width="2" fill="none"/>`;
+  // Pi 4
+  svg += `<g onclick="hwSelected='pi4'" style="cursor:pointer"><title>UART on QNX: /dev/ser1 (UNVERIFIED)</title>
+    <rect x="40" y="60" width="200" height="150" rx="10" fill="#1B2C42" stroke="#3DD68C" stroke-width="2"/>
+    <text x="52" y="82" fill="#E6EDF5" font-size="12" font-weight="700">Raspberry Pi 4</text>
+    <text x="52" y="96" fill="#8FA3BA" font-size="9">intended QNX 8.0 hub target (simulated)</text>
+    <rect x="215" y="85" width="20" height="100" fill="#0E1621" stroke="#8FA3BA"/>
+    <circle cx="60" cy="192" r="5" fill="${pi.activity_led?'#3DD68C':'#5B6B7D'}"/>
+    <text x="72" y="196" fill="#8FA3BA" font-size="10">ACT LED | RX:${pi.uart_rx_count||0} TX:${pi.uart_tx_count||0}</text>
+  </g>`;
+  // ESP32 Bridge
+  svg += `<g onclick="hwSelected='esp_bridge'" style="cursor:pointer">
+    <rect x="340" y="75" width="150" height="120" rx="8" fill="#1B2C42" stroke="#4DA3FF" stroke-width="2"/>
+    <text x="352" y="96" fill="#E6EDF5" font-size="12" font-weight="700">ESP32 Bridge</text>
+    <text x="352" y="112" fill="#8FA3BA" font-size="10">ESP-NOW &lt;-&gt; UART</text>
+    <circle cx="360" cy="170" r="6" fill="${ledCol}"/>
+    <text x="372" y="174" fill="#E6EDF5" font-size="10">LED: ${br.led_color||'green'}</text>
+  </g>`;
+  // Buzzer + ACK Button
+  svg += `<g onclick="hwSelected='buzzer'" style="cursor:pointer">
+    <circle cx="555" cy="95" r="24" fill="#1B2C42" stroke="${br.buzzer_on?'#FF5C5C':'#8FA3BA'}" stroke-width="2"/>
+    <text x="538" y="99" fill="#E6EDF5" font-size="10">${br.buzzer_on?'BUZZ L'+br.buzzer_level:'Buzzer'}</text>
+  </g>`;
+  svg += `<g onclick="post('/api/hw/button',{})" style="cursor:pointer">
+    <rect x="530" y="140" width="60" height="36" rx="6" fill="#2B8A88" stroke="#3DD68C"/>
+    <text x="540" y="162" fill="#E6EDF5" font-size="10" font-weight="700">ACK BTN</text>
+  </g>`;
+  // 3 Wearable Pods
+  [1,2,3].forEach((id, idx) => {
+    const px = 60 + idx * 240, py = 275, p = pods[String(id)] || {pressure_kpa:[60,55,50], temp_c:31.5, battery_pct:90, risk:0};
+    const col = p.risk === 3 ? "#FF5C5C" : (p.risk > 0 ? "#F5B53D" : "#3DD68C");
+    svg += `<path d="M ${px+80} ${py} Q 415 230 415 195" stroke="${p.risk===3?'#FF5C5C':'#4DA3FF'}" stroke-dasharray="4 3" fill="none"/>`;
+    svg += `<g onclick="hwSelected='pod${id}'" style="cursor:pointer">
+      <rect x="${px}" y="${py}" width="170" height="130" rx="10" fill="#1B2C42" stroke="${col}" stroke-width="2"/>
+      <text x="${px+12}" y="${py+20}" fill="#E6EDF5" font-size="12" font-weight="700">Pod ${id} (Bed 0${id})</text>
+      <text x="${px+12}" y="${py+38}" fill="#8FA3BA" font-size="10">Risk:${p.risk} | ${p.temp_c}C | ${p.battery_pct}%</text>
+      <text x="${px+12}" y="${py+56}" fill="#8FA3BA" font-size="10">FSR: ${p.pressure_kpa.join('/')} kPa</text>
+    </g>`;
+  });
+  svg += `</g>`;
+  document.getElementById("hwSvg").innerHTML = svg;
+
+  // Inspector
+  const insp = document.getElementById("hwInspector");
+  if (hwSelected.startsWith("pod")) {
+    const id = hwSelected.replace("pod", ""), p = pods[id] || {pressure_kpa:[60,55,50], temp_c:31.5, battery_pct:90, risk:0};
+    insp.innerHTML = `<div><strong>Pod ${id}</strong> (Risk: ${p.risk})</div>
+      <label class="mono">Heel kPa (${p.pressure_kpa[0]})<input type="range" min="0" max="320" value="${p.pressure_kpa[0]}" onchange="post('/api/hw/sensor',{device:${id},field:'pressure_0',value:this.value})"></label><br>
+      <label class="mono">Temp C (${p.temp_c})<input type="range" min="28" max="42" step="0.5" value="${p.temp_c}" onchange="post('/api/hw/sensor',{device:${id},field:'temp_c',value:this.value})"></label><br>
+      <label class="mono">Batt % (${p.battery_pct})<input type="range" min="5" max="100" value="${p.battery_pct}" onchange="post('/api/hw/sensor',{device:${id},field:'battery_pct',value:this.value})"></label>`;
+  } else if (hwSelected === "pi4") {
+    const procs = data.processes || {};
+    insp.innerHTML = `<strong>Raspberry Pi 4 Processes</strong>` + ["sgradio","alertd","uilog","webserver"].map(k => {
+      const pr = procs[k] || {};
+      return `<div class="mono">${pr.alive?'●':'✕'} ${k} pid:${pr.pid||'-'} r:${pr.restarts||0}</div>`;
+    }).join("");
+  } else {
+    insp.innerHTML = `<div class="mono">Selected: ${hwSelected}</div>`;
+  }
+
+  // Serial monitor
+  const ring = (hw.uart_ring || []).slice(-20).reverse();
+  document.getElementById("hwSerial").innerHTML = ring.map(fr =>
+    `<div>${fr.dir} dev=${fr.device_id} type=0x${fr.ftype.toString(16)} risk=${fr.risk} ${hwRawHex?fr.hex:''}</div>`
+  ).join("");
+
+  // Pin table
+  document.getElementById("hwPins").innerHTML = `Pin 8 GPIO14_TXD: ACTIVE (TX:${pi.uart_tx_count||0})<br>Pin 10 GPIO15_RXD: ACTIVE (RX:${pi.uart_rx_count||0})<br>Pin 6 GND: LOW | Pin 1 3V3: HIGH`;
+}
 </script>
 </body>
 </html>

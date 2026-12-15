@@ -9,6 +9,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from common.config import load_config
 from common.protocol import (
+    FLAG_LOOSE_WRAP,
     FLAG_SENSOR_FAULT,
     FRAME_LEN,
     Frame,
@@ -16,11 +17,13 @@ from common.protocol import (
     RISK_NORMAL,
     TYPE_ACK_ALERT,
     TYPE_ALERT,
+    TYPE_BRIDGE_BTN_ACK,
     TYPE_FAULT,
     TYPE_HEARTBEAT,
     decode_frame,
     encode_frame,
 )
+from processes.hw_model import compute_risk, load_hw_state, save_hw_state
 
 BED_NAMES = [
     "A. Kumar", "M. Patel", "R. Nair", "S. Iyer", "K. Rao", "P. Sharma",
@@ -166,6 +169,31 @@ def main() -> None:
                     apply_scenario(cmd.get("name", "calm"))
                 elif cmd.get("action") == "trigger_alert":
                     trigger_alert(int(cmd.get("device_id", 1)))
+                elif cmd.get("action") == "hw_button":
+                    send_frame(Frame(0, 0, TYPE_BRIDGE_BTN_ACK, 0, 100, 0))
+                elif cmd.get("action") == "hw_sensor":
+                    dev_id = int(cmd.get("device", 1))
+                    hw_path = os.path.join(cfg.data_dir, "hw_state.json")
+                    hw = load_hw_state(hw_path, cfg)
+                    pod = hw["pods"].get(str(dev_id))
+                    if pod and dev_id in beds:
+                        b = beds[dev_id]
+                        b["battery"] = int(pod["battery_pct"])
+                        r = compute_risk(pod["pressure_kpa"], pod["temp_c"], cfg)
+                        pod["risk"] = r
+                        save_hw_state(hw_path, hw)
+                        if r == RISK_HIGH:
+                            trigger_alert(dev_id)
+                        else:
+                            send_frame(Frame(dev_id, b["seq"], TYPE_HEARTBEAT, r, b["battery"], 0))
+                            b["seq"] = (b["seq"] + 1) & 0xFFFF
+                elif cmd.get("action") == "hw_preset":
+                    pname = cmd.get("name", "")
+                    if pname == "loose_wrap" and 2 in beds:
+                        send_frame(Frame(2, beds[2]["seq"], TYPE_FAULT, RISK_NORMAL, beds[2]["battery"], FLAG_LOOSE_WRAP))
+                        beds[2]["seq"] = (beds[2]["seq"] + 1) & 0xFFFF
+                    elif pname == "unplugged" and 3 in beds:
+                        beds[3]["silent"] = True
             except (OSError, json.JSONDecodeError):
                 pass
 

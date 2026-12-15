@@ -25,6 +25,7 @@ from common.core import (
 )
 from common.journal import append_record, replay_journal
 from common.protocol import Frame, TYPE_ACK_ALERT, TYPE_BRIDGE_BTN_ACK, TYPE_CMD_BUZZ, encode_frame
+from processes.hw_model import append_uart_frame, load_hw_state, save_hw_state
 
 JRN_NAMES = {
     JRN_ALERT: "ALERT",
@@ -92,6 +93,24 @@ def log_event(log_path: str, kind: str, device_id: int, detail: str) -> None:
         f.write(json.dumps(entry) + "\n")
 
 
+def update_hw_bridge(cfg, buzz_level=None, tx_frame=None, rx_frame=None, btn_pressed=None) -> None:
+    hw_path = os.path.join(cfg.data_dir, "hw_state.json")
+    hw = load_hw_state(hw_path, cfg)
+    if buzz_level is not None:
+        hw["bridge"]["buzzer_level"] = buzz_level
+        hw["bridge"]["buzzer_on"] = buzz_level > 0
+        hw["bridge"]["led_color"] = "red" if buzz_level in (1, 2, 3) else ("amber" if buzz_level == 4 else "green")
+    if btn_pressed is not None:
+        hw["bridge"]["btn_pressed"] = btn_pressed
+    if rx_frame is not None:
+        append_uart_frame(hw, "RX", rx_frame.ftype, rx_frame.device_id, rx_frame.seq,
+                          rx_frame.risk, rx_frame.battery, rx_frame.flags, encode_frame(rx_frame).hex())
+    if tx_frame is not None:
+        append_uart_frame(hw, "TX", tx_frame.ftype, tx_frame.device_id, tx_frame.seq,
+                          tx_frame.risk, tx_frame.battery, tx_frame.flags, encode_frame(tx_frame).hex())
+    save_hw_state(hw_path, hw)
+
+
 def main() -> None:
     cfg = load_config()
     os.makedirs(cfg.data_dir, exist_ok=True)
@@ -155,7 +174,9 @@ def main() -> None:
                                 append_record(jrn_path, jt, d.device_id, 0, d.esc_level, t_ms)
                                 log_event(events_path, JRN_NAMES.get(jt, "EVENT"), d.device_id, "Bridge ACK")
                             if act.buzz_level is not None:
-                                sock.sendall(encode_frame(Frame(0, 0, TYPE_CMD_BUZZ, act.buzz_level)))
+                                bf = Frame(0, 0, TYPE_CMD_BUZZ, act.buzz_level)
+                                sock.sendall(encode_frame(bf))
+                                update_hw_bridge(cfg, buzz_level=act.buzz_level, tx_frame=bf, btn_pressed=True)
                         write_status(status_path, hub_state, devices, latencies, replayed, corrupt)
                         continue
 
@@ -169,9 +190,13 @@ def main() -> None:
                             append_record(jrn_path, jt, dev_id, f.seq, d.esc_level, t_ms)
                             log_event(events_path, JRN_NAMES.get(jt, "EVENT"), dev_id, f"risk={f.risk} batt={f.battery}%")
                         if act.ack_wearable is not None:
-                            sock.sendall(encode_frame(Frame(act.ack_wearable[0], act.ack_wearable[1], TYPE_ACK_ALERT)))
+                            af = Frame(act.ack_wearable[0], act.ack_wearable[1], TYPE_ACK_ALERT)
+                            sock.sendall(encode_frame(af))
+                            update_hw_bridge(cfg, tx_frame=af, rx_frame=f)
                         if act.buzz_level is not None:
-                            sock.sendall(encode_frame(Frame(0, 0, TYPE_CMD_BUZZ, act.buzz_level)))
+                            bf = Frame(0, 0, TYPE_CMD_BUZZ, act.buzz_level)
+                            sock.sendall(encode_frame(bf))
+                            update_hw_bridge(cfg, buzz_level=act.buzz_level, tx_frame=bf)
                         if act.ack_wearable is not None or act.buzz_level is not None:
                             latencies.append(round(max(0.01, float(now_ms() - ev["rx_ms"])), 2))
                         if act.status_changed:
